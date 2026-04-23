@@ -1,9 +1,7 @@
 # CPU Project Requirements
 
-## 1. Scoring Overview
 
-- Basic Functions: max 80 points
-- Bonus: max 10 points
+This cpu project is based on RISCV isa
 
 ## 2. Basic Functions (max 80)
 
