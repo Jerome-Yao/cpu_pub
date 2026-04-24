@@ -5,7 +5,7 @@
 - Packet ID: PCTRL-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -40,8 +40,8 @@ Outputs:
 - pipe_run_en
 
 Rules:
-- Control arbitration priority: `<TBD: flush vs stall vs debug-halt priority order>`.
-- `debug_step` behavior granularity: `<TBD: one cycle global or one retired instruction>`.
+- Control arbitration priority is frozen as: redirect-driven flush highest, then debug halt, then hazard stall.
+- `debug_step` behavior granularity is frozen as one global clock cycle pulse while in debug-halt state.
 - All outputs must be deterministic for every control combination.
 
 ## 4. File Whitelist
@@ -67,7 +67,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_pipeline_ctrl_unit TOPLEVEL=pipeline_ctrl_unit VERILOG_SOURCES=<pipeline_ctrl_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_pipeline_ctrl_unit TOPLEVEL=pipeline_ctrl_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/pipeline_ctrl_unit.v"
 
 ## 8. Failure Handling
 

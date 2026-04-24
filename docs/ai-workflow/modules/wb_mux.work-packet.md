@@ -5,7 +5,7 @@
 - Packet ID: WBM-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -36,8 +36,12 @@ Outputs:
 - wb_valid
 
 Rules:
-- `wb_sel` encoding map: `<TBD: frozen selector table>`.
-- Unknown selector policy: deterministic safe default and `wb_valid` behavior must be explicit.
+- `wb_sel` encoding map is frozen as:
+	- `3'b000`: `alu_res`
+	- `3'b001`: `lsu_res`
+	- `3'b010`: `link_res`
+	- `3'b011`: `acc_res`
+- Unknown selector policy: `wb_data = 32'h0000_0000` and `wb_valid = 1'b0`.
 
 ## 4. File Whitelist
 
@@ -62,7 +66,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_wb_mux TOPLEVEL=wb_mux VERILOG_SOURCES=<wb_mux file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_wb_mux TOPLEVEL=wb_mux VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v"
 
 ## 8. Failure Handling
 

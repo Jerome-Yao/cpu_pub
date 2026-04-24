@@ -5,7 +5,7 @@
 - Packet ID: DBG-CTRL-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -38,7 +38,7 @@ Outputs:
 
 Rules:
 - Pause request must force core halt deterministically.
-- Step request behavior while halted: `<TBD: pulse width and completion handshake>`.
+- Step request behavior while halted is frozen as: generate a one-cycle `debug_step` pulse on each accepted `dbg_step_req` rising edge while `debug_halt=1`; ignore step requests while not halted.
 - Continue request clears halt and resumes normal execution.
 
 ## 4. File Whitelist
@@ -64,7 +64,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_debug_ctrl TOPLEVEL=debug_ctrl VERILOG_SOURCES=<debug_ctrl file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_debug_ctrl TOPLEVEL=debug_ctrl VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/debug_ctrl.v"
 
 ## 8. Failure Handling
 

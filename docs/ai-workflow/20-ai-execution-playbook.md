@@ -62,3 +62,7 @@ If any occurs, stop execution and escalate:
 - Signal width mismatch
 - Combinational loop detected
 - Undefined acceptance criteria in packet
+
+## 9. Code style
+- follow industrial verilog code style
+- write comments style in big-tech company style

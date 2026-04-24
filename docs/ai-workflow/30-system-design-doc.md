@@ -100,29 +100,26 @@ Mandatory edge vectors:
 
 ## 6. Packetization Plan
 
-Approved now:
-- ALU-001
-- CTRL-001
+Approved now (all module packets):
+- Baseline path: `ALU-001`, `CTRL-001`, `RF-001`, `DEC-001`, `IMM-001`, `BJU-001`, `IFU-001`, `WBM-001`, `LSU-001`
+- Special units: `FIB-001`, `POP8-001`, `FP16C-001`, `FP16Q-001`
+- Pipeline/debug integration: `HDU-001`, `FWD-001`, `PCTRL-001`, `DBG-CTRL-001`, `DBG-SNAP-001`, `TOP-001`
 
-Draft and required for complete basic-function closure:
-- RF-001
-- BJU-001
-- FIB-001
-- POP8-001
-- FP16C-001
-- FP16Q-001
+Packet readiness summary:
+- Packet contracts are architecture-frozen and executable by Executor AI.
+- Packetization closure for section-2 basic functions is complete at documentation level.
 
 ## 7. Risks and Open Questions
 
 - official instruction encoding details for combined scenarios may change decode tables
-- reset semantics for some modules are not yet packet-frozen
 - repository currently lacks executable RTL and tests, so packet acceptance is architecture-ready but implementation-not-ready
 - FP16 quantization policy is provisional until official vectors are released
+- reproducible regression entrypoint and delivery evidence templates are still pending for `R3-5` and `R4-*`
 
 ## 8. Next Architecture Actions
 
-1. Approve `RF-001` after reset and read-during-write behavior is frozen.
-2. Add and approve `BJU-001` to close R2-4 to R2-6 datapath gap.
-3. Add and approve special-unit packets (`FIB-001`, `POP8-001`, `FP16C-001`, `FP16Q-001`).
-4. Define packet set for pipeline hazard and debug modules.
-5. Add requirement-traceable regression entrypoint and evidence template.
+1. Generate executable RTL and cocotb test skeletons for approved packets by priority (`ALU-001` -> `CTRL-001` -> control-flow and special units).
+2. Create a requirement-traceable regression entrypoint (`R2-*`, `R3-5`, `R4-*`) with reproducible logs and artifact paths.
+3. Add assembly test assets and Make targets referenced by packet test commands.
+4. Define delivery evidence templates for architecture delta notes and performance comparison materials.
+5. Run integration-readiness review after first end-to-end green regression.

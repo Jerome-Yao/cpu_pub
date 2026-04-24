@@ -66,7 +66,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES=<controller file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v"
 
 ## 8. Failure Handling
 

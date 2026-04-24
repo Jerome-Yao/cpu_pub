@@ -5,7 +5,7 @@
 - Packet ID: POP8-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -34,6 +34,7 @@ Outputs:
 - acc_err
 
 Rules:
+- Accelerator opcode map is frozen as: `4'b0001=fib`, `4'b0010=popcount8`, `4'b0011=fp16_classify`, `4'b0100=fp16_q34`.
 - Popcount input is `acc_src1[7:0]`.
 - `acc_result[3:0]` carries count value; upper bits must be zero.
 - `acc_err` must be 0 for valid popcount operation.
@@ -65,7 +66,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_popcount8_unit TOPLEVEL=popcount8_unit VERILOG_SOURCES=<popcount8_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_popcount8_unit TOPLEVEL=popcount8_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/popcount8_unit.v"
 - make test-asm-popcount8-acc
 
 ## 8. Failure Handling

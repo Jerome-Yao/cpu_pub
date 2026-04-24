@@ -5,7 +5,7 @@
 - Packet ID: RF-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -67,7 +67,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_regfile TOPLEVEL=regfile VERILOG_SOURCES=<regfile file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_regfile TOPLEVEL=regfile VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v"
 
 ## 8. Failure Handling
 

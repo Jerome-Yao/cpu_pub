@@ -5,7 +5,7 @@
 - Packet ID: FP16C-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -37,6 +37,7 @@ Outputs:
 - acc_err
 
 Rules:
+- Accelerator opcode map is frozen as: `4'b0001=fib`, `4'b0010=popcount8`, `4'b0011=fp16_classify`, `4'b0100=fp16_q34`.
 - FP16 payload input is `acc_src1[15:0]`.
 - Field split: sign[15], exp[14:10], frac[9:0].
 - Output type code in `acc_result[2:0]`:
@@ -73,7 +74,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_fp16_classify_unit TOPLEVEL=fp16_classify_unit VERILOG_SOURCES=<fp16_classify_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_fp16_classify_unit TOPLEVEL=fp16_classify_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fp16_classify_unit.v"
 - make test-asm-fp16-classify-acc
 
 ## 8. Failure Handling

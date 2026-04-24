@@ -78,13 +78,13 @@ Requirement ID convention:
 | R2-1 | and | `alu` op decode + execute | ALU-001, CTRL-001 | Packetized |
 | R2-2 | sll | `alu` logical left shift, shamt=`rs2[4:0]` | ALU-001, CTRL-001 | Packetized |
 | R2-3 | sra | `alu` arithmetic right shift, shamt=`rs2[4:0]`, sign extension | ALU-001, CTRL-001 | Packetized |
-| R2-4 | lui+add | decoder + immediate path + register write dependency validation | CTRL-001, BJU-001 (Draft) | Partially Packetized |
-| R2-5 | jal+auipc | PC-relative jump and link path | CTRL-001, BJU-001 (Draft) | Partially Packetized |
-| R2-6 | jalr+auipc | indirect jump target + link writeback path | CTRL-001, BJU-001 (Draft) | Partially Packetized |
-| R2-7 | Fibonacci | `fib_unit` accelerator plus software reference test | FIB-001 (Draft) | Packetized (Draft) |
-| R2-8 | 8-bit popcount | `popcount8_unit` combinational count of low 8 bits | POP8-001 (Draft) | Packetized (Draft) |
-| R2-9 | FP16 type classify | `fp16_classify_unit` output codes 0/1/2/3/4 | FP16C-001 (Draft) | Packetized (Draft) |
-| R2-10 | FP16 -> Q3.4 | `fp16_q34_unit` with two's complement output for negatives | FP16Q-001 (Draft) | Packetized (Draft) |
+| R2-4 | lui+add | decoder + immediate path + register write dependency validation | CTRL-001, DEC-001, IMM-001, BJU-001, WBM-001, RF-001 | Packetized |
+| R2-5 | jal+auipc | PC-relative jump and link path | CTRL-001, DEC-001, IMM-001, BJU-001, IFU-001, WBM-001, RF-001 | Packetized |
+| R2-6 | jalr+auipc | indirect jump target + link writeback path | CTRL-001, DEC-001, IMM-001, BJU-001, IFU-001, WBM-001, RF-001 | Packetized |
+| R2-7 | Fibonacci | `fib_unit` accelerator plus software reference test | FIB-001 | Packetized |
+| R2-8 | 8-bit popcount | `popcount8_unit` combinational count of low 8 bits | POP8-001 | Packetized |
+| R2-9 | FP16 type classify | `fp16_classify_unit` output codes 0/1/2/3/4 | FP16C-001 | Packetized |
+| R2-10 | FP16 -> Q3.4 | `fp16_q34_unit` with two's complement output for negatives | FP16Q-001 | Packetized |
 
 ### 4.2 Bonus and Delivery Items (Tracked)
 
@@ -92,8 +92,8 @@ Requirement ID convention:
 |---|---|---|---|
 | R3-1 | Complex peripherals (VGA/keyboard) | MMIO bridge and peripheral slots in top-level bus map | Optional Planned |
 | R3-2 | ISA extension | custom opcode space for accelerator and optional `ecall` route | Planned |
-| R3-3 | Architecture optimization (pipeline) | integrated single-cycle + pipeline in one top with mode switch | Planned |
-| R3-4 | Debug mode | halt/step and real-time register or hazard visibility | Planned |
+| R3-3 | Architecture optimization (pipeline) | integrated single-cycle + pipeline in one top with mode switch and hazard-control packets | Packetized (Architecture Ready) |
+| R3-4 | Debug mode | halt/step and real-time register or hazard visibility via `debug_ctrl` and `debug_snapshot` | Packetized (Architecture Ready) |
 | R3-5 | Custom assembly tests | dedicated assembly regression suite and run scripts | Planned |
 | R3-6 | HW/SW co-design app | demo app binary on accelerator/MMIO stack | Optional Planned |
 | R3-7 | Teaching efficiency tools | waveform presets, test dashboard, auto report generation | Optional Planned |
@@ -102,10 +102,9 @@ Requirement ID convention:
 
 ### 4.3 Coverage Gaps (Current)
 
-- `R2-4`, `R2-5`, `R2-6`: control intent exists in `CTRL-001`, but branch/jump datapath packet is not approved yet.
-- `R2-7`, `R2-8`, `R2-9`, `R2-10`: packets exist in Draft state; no approved execution contract yet.
-- `R3-3`, `R3-4`: pipeline and debug packet decomposition not finalized.
-- `R3-5`, `R4-1..4`: repository lacks executable regression harness and reproducible report templates.
+- Packet state gap is closed: all module packets in `docs/ai-workflow/modules` are now `Approved`.
+- Remaining delivery gap: repository still lacks executable regression harness, assembly test assets, and reproducible report templates for `R3-5` and `R4-1..4` evidence collection.
+- Remaining implementation gap: architecture contracts are ready, but RTL and test realization is still pending.
 
 ## 5. Interface and Contract Rules
 
@@ -127,6 +126,12 @@ Use a small uniform interface for special-task units:
 - request: `acc_valid`, `acc_op`, `acc_src1`, `acc_src2`
 - response: `acc_done`, `acc_result`, `acc_err`
 
+Frozen accelerator opcode map:
+- `4'b0001`: `fib_unit`
+- `4'b0010`: `popcount8_unit`
+- `4'b0011`: `fp16_classify_unit`
+- `4'b0100`: `fp16_q34_unit`
+
 Single-cycle core policy:
 - allow single-cycle units directly in execute path
 - multicycle units can stall core until `acc_done`
@@ -139,7 +144,7 @@ Pipeline core policy:
 
 Top module requirements:
 - single top module instantiates both core variants
-- runtime or synthesis-time mode select
+- mode select is latched on reset release (reset-only switch policy)
 - shared imem and dmem wrappers (size option 16 KB or 32 KB)
 - same program binary can run on both modes for comparison
 
@@ -205,12 +210,12 @@ Provisional policies (used until official scenarios are provided):
 
 Finalization gate:
 - All provisional policies must be revalidated once official hidden or directed scenarios are released.
-- custom instruction encoding namespace is reserved in decode table and must be finalized before M2 coding starts.
+- custom instruction encoding map is frozen for current packets and must be revalidated if official vectors require changes.
 
 ## 11. Milestone Plan
 
 M0: spec freeze
-- finalize this architecture document and open policy decisions
+- finalize this architecture document and freeze packet policy contracts
 
 M1: single-cycle baseline
 - pass `and/sll/sra/lui+add/auipc+jump` directed tests
@@ -239,4 +244,4 @@ M5: bonus and final report
 - MINOR: backward-compatible module additions
 - PATCH: documentation clarifications
 
-Current version: v0.3.0
+Current version: v0.3.1

@@ -5,7 +5,7 @@
 - Packet ID: FP16Q-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -35,6 +35,7 @@ Outputs:
 - acc_err
 
 Rules:
+- Accelerator opcode map is frozen as: `4'b0001=fib`, `4'b0010=popcount8`, `4'b0011=fp16_classify`, `4'b0100=fp16_q34`.
 - FP16 input is `acc_src1[15:0]`.
 - Q3.4 output is `acc_result[7:0]`; upper bits zero.
 - Rounding policy: truncate toward zero.
@@ -72,7 +73,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_fp16_q34_unit TOPLEVEL=fp16_q34_unit VERILOG_SOURCES=<fp16_q34_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_fp16_q34_unit TOPLEVEL=fp16_q34_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fp16_q34_unit.v"
 - make test-asm-fp16-q34-acc
 
 ## 8. Failure Handling

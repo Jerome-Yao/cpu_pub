@@ -5,7 +5,7 @@
 - Packet ID: FIB-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -37,7 +37,7 @@ Outputs:
 - acc_err
 
 Rules:
-- `acc_op` for Fibonacci must be decoded by architecture-defined opcode map.
+- Accelerator opcode map is frozen as: `4'b0001=fib`, `4'b0010=popcount8`, `4'b0011=fp16_classify`, `4'b0100=fp16_q34`.
 - Fibonacci index source: `acc_src1[7:0]` (unsigned).
 - For `n <= 47`: exact 32-bit result.
 - For `n > 47`: `acc_result = 32'hFFFF_FFFF` and `acc_err = 1`.
@@ -68,7 +68,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_fib_unit TOPLEVEL=fib_unit VERILOG_SOURCES=<fib_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_fib_unit TOPLEVEL=fib_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fib_unit.v"
 - make test-asm-fib-acc
 
 ## 8. Failure Handling

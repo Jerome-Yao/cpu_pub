@@ -5,7 +5,7 @@
 - Packet ID: HDU-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -30,6 +30,7 @@ Inputs:
 - ex_valid
 - ex_rd[4:0]
 - ex_is_load
+- redirect_valid
 
 Outputs:
 - stall_if
@@ -39,7 +40,7 @@ Outputs:
 Rules:
 - Detect RAW hazard when EX load destination matches ID source (excluding x0).
 - On hazard, request one-cycle stall of IF and ID and bubble insertion to EX.
-- Multiple simultaneous hazard policy: `<TBD: priority with flush/redirect controls>`.
+- Multiple simultaneous hazard policy is frozen as: when `redirect_valid=1`, this unit suppresses hazard outputs (`stall_if=0`, `stall_id=0`, `bubble_ex=0`) and lets redirect-driven flush dominate.
 
 ## 4. File Whitelist
 
@@ -65,7 +66,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_hazard_detect_unit TOPLEVEL=hazard_detect_unit VERILOG_SOURCES=<hazard_detect_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_hazard_detect_unit TOPLEVEL=hazard_detect_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/hazard_detect_unit.v"
 
 ## 8. Failure Handling
 

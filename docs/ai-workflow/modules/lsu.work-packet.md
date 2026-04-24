@@ -5,7 +5,7 @@
 - Packet ID: LSU-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -46,8 +46,8 @@ Outputs:
 
 Rules:
 - Effective address is `addr_base + addr_offs`.
-- Access width policy: `<TBD: word-only baseline or byte/halfword support>`.
-- Misaligned behavior policy: `<TBD: block with error or allow>`. Must be explicit before approval.
+- Access width policy is frozen to word-only baseline (`32-bit`).
+- Misaligned behavior policy is frozen to block access without side effects: when `dmem_addr[1:0] != 2'b00`, LSU must not assert `dmem_valid`, must return `lsu_done=1`, and must drive `load_result=32'h0000_0000` deterministically.
 
 ## 4. File Whitelist
 
@@ -73,7 +73,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_lsu TOPLEVEL=lsu VERILOG_SOURCES=<lsu file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_lsu TOPLEVEL=lsu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/lsu.v"
 
 ## 8. Failure Handling
 

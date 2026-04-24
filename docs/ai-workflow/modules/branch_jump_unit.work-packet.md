@@ -5,7 +5,7 @@
 - Packet ID: BJU-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -27,6 +27,7 @@ Implement branch and jump target generation and redirect control for:
 Inputs:
 - pc_curr[31:0]
 - rs1_val[31:0]
+- imm_i[31:0]
 - imm_b[31:0]
 - imm_j[31:0]
 - is_branch
@@ -42,7 +43,7 @@ Outputs:
 Rules:
 - `link_pc = pc_curr + 32'd4` for `jal` and `jalr`.
 - `jal` target: `pc_curr + imm_j`.
-- `jalr` target: `(rs1_val + imm_b) & 32'hFFFF_FFFE`.
+- `jalr` target: `(rs1_val + imm_i) & 32'hFFFF_FFFE`.
 - Branch redirect when `is_branch && branch_taken`.
 
 ## 4. File Whitelist
@@ -72,7 +73,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES=<branch_jump_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v"
 - make test-asm-auipc-jal
 - make test-asm-auipc-jalr
 

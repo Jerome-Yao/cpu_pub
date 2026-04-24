@@ -5,7 +5,7 @@
 - Packet ID: IFU-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -38,7 +38,7 @@ Outputs:
 - imem_addr[31:0]
 
 Rules:
-- Reset PC base address: `<TBD: reset_vector_addr>`.
+- Reset PC base address is fixed to `32'h0000_0000`.
 - When `redirect_valid=1`, next fetch PC must be `redirect_pc`.
 - When stalled, PC and fetch-valid must hold deterministic state.
 - `imem_addr` mirrors active fetch PC.
@@ -66,7 +66,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_fetch_unit TOPLEVEL=fetch_unit VERILOG_SOURCES=<fetch_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_fetch_unit TOPLEVEL=fetch_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fetch_unit.v"
 
 ## 8. Failure Handling
 

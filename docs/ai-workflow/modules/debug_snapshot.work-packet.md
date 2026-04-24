@@ -5,7 +5,7 @@
 - Packet ID: DBG-SNAP-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -40,9 +40,9 @@ Outputs:
 - snap_hazard[7:0]
 
 Rules:
-- Snapshot capture timing: `<TBD: combinational mirror or registered on snapshot_en edge>`.
+- Snapshot capture timing is frozen as registered capture on `snapshot_en` rising edge; outputs hold last captured frame until next capture.
 - When debug halted, snapshot must remain coherent for observation.
-- Bus packing order for stage fields must be frozen before approval.
+- Bus packing order is frozen as IF, ID, EX, MEM, WB from low slice to high slice, each stage using 32-bit lanes.
 
 ## 4. File Whitelist
 
@@ -67,7 +67,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_debug_snapshot TOPLEVEL=debug_snapshot VERILOG_SOURCES=<debug_snapshot file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_debug_snapshot TOPLEVEL=debug_snapshot VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/debug_snapshot.v"
 
 ## 8. Failure Handling
 

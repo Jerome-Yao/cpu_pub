@@ -5,7 +5,7 @@
 - Packet ID: IMM-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -35,7 +35,7 @@ Outputs:
 Rules:
 - Sign-extension and bit concatenation must follow RISC-V base encoding.
 - U-type immediate left-shifts by 12 bits.
-- Unknown `imm_sel` policy: `<TBD: output zero or hold previous>`, must be deterministic.
+- Unknown `imm_sel` policy is frozen as `imm_out = 32'h0000_0000` (never hold previous output).
 
 ## 4. File Whitelist
 
@@ -60,7 +60,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_imm_gen TOPLEVEL=imm_gen VERILOG_SOURCES=<imm_gen file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_imm_gen TOPLEVEL=imm_gen VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/imm_gen.v"
 
 ## 8. Failure Handling
 

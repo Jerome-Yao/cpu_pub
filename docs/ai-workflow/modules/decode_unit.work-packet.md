@@ -5,7 +5,7 @@
 - Packet ID: DEC-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: High
 
 ## 1. Scope
@@ -40,7 +40,7 @@ Outputs:
 Rules:
 - If `instr_valid=0`, outputs must be deterministic and `dec_valid=0`.
 - Immediate select encoding shared with `imm_gen` must follow architecture decode table.
-- Unknown opcode handling policy: `<TBD: dec_valid=0 only or explicit illegal marker>`.
+- Unknown opcode handling policy is frozen as: `dec_valid=0`, `imm_sel=3'b000`, and all decoded index or funct outputs forced to zero.
 
 ## 4. File Whitelist
 
@@ -65,7 +65,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_decode_unit TOPLEVEL=decode_unit VERILOG_SOURCES=<decode_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_decode_unit TOPLEVEL=decode_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/decode_unit.v"
 
 ## 8. Failure Handling
 

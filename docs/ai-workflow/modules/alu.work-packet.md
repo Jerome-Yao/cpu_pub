@@ -67,7 +67,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_alu TOPLEVEL=alu VERILOG_SOURCES=<alu file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_alu TOPLEVEL=alu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v"
 
 ## 8. Failure Handling
 

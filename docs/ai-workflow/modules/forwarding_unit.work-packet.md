@@ -5,7 +5,7 @@
 - Packet ID: FWD-001
 - Owner: Architect AI
 - Executor: Executor AI
-- Status: Draft
+- Status: Approved
 - Priority: Medium
 
 ## 1. Scope
@@ -36,7 +36,7 @@ Outputs:
 - fwd_b_sel[1:0]
 
 Rules:
-- Selector encoding: `<TBD: 00=regfile, 01=MEM/WB, 10=EX/MEM>`.
+- Selector encoding is frozen as `2'b00=regfile`, `2'b01=MEM/WB`, `2'b10=EX/MEM`, `2'b11` reserved and treated as `2'b00`.
 - EX/MEM has higher priority than MEM/WB when both match.
 - Register x0 must never trigger forwarding.
 
@@ -63,7 +63,7 @@ Allowed to edit only:
 
 ## 7. Test Commands
 
-- make SIM=icarus COCOTB_TEST_MODULES=test_forwarding_unit TOPLEVEL=forwarding_unit VERILOG_SOURCES=<forwarding_unit file>
+- make SIM=icarus COCOTB_TEST_MODULES=test_forwarding_unit TOPLEVEL=forwarding_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/forwarding_unit.v"
 
 ## 8. Failure Handling
 
