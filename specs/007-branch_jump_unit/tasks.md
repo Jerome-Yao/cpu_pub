@@ -16,8 +16,8 @@
 
 **Purpose**: Verify project structure matches plan
 
-- [ ] T001 Create test directory `tests/asm/` if not present
-- [ ] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v` is accessible
+- [X] T001 Create test directory `tests/asm/` if not present
+- [X] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v` is accessible
 
 ---
 
@@ -39,30 +39,30 @@
 
 > **NOTE**: Per work packet BJU-001, tests MUST be written and FAIL before implementation
 
-- [ ] T003 [P] [US1] Create `tests/test_branch_jump_unit.py` with failing test for JAL target (pc_curr + imm_j)
-- [ ] T004 [P] [US1] Add failing test for JAL link_pc = pc_curr + 4
-- [ ] T005 [US1] Add failing test for JALR target with bit0 masking: (rs1_val + imm_i) & ~1
-- [ ] T006 [US1] Add failing test for JALR link_pc = pc_curr + 4
-- [ ] T007 [US1] Add failing test for branch redirect when is_branch=1 && branch_taken=1
-- [ ] T008 [US1] Add failing test for branch no-redirect when is_branch=1 && branch_taken=0
-- [ ] T009 [US1] Add failing test for auipc+jal scenario (imm_j with PC-relative offset)
+- [X] T003 [P] [US1] Create `tests/test_branch_jump_unit.py` with failing test for JAL target (pc_curr + imm_j)
+- [X] T004 [P] [US1] Add failing test for JAL link_pc = pc_curr + 4
+- [X] T005 [US1] Add failing test for JALR target with bit0 masking: (rs1_val + imm_i) & ~1
+- [X] T006 [US1] Add failing test for JALR link_pc = pc_curr + 4
+- [X] T007 [US1] Add failing test for branch redirect when is_branch=1 && branch_taken=1
+- [X] T008 [US1] Add failing test for branch no-redirect when is_branch=1 && branch_taken=0
+- [X] T009 [US1] Add failing test for auipc+jal scenario (imm_j with PC-relative offset)
 
 ### Implementation for User Story 1
 
-- [ ] T010 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v` with interface:
+- [X] T010 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v` with interface:
   - Inputs: pc_curr[31:0], rs1_val[31:0], imm_i[31:0], imm_b[31:0], imm_j[31:0], is_branch, is_jal, is_jalr, branch_taken
   - Outputs: redirect_valid, redirect_pc[31:0], link_pc[31:0]
-- [ ] T011 [US1] Implement JAL logic: when is_jal=1, redirect_valid=1, redirect_pc = pc_curr + imm_j
-- [ ] T012 [US1] Implement JALR logic: when is_jalr=1, redirect_valid=1, redirect_pc = (rs1_val + imm_i) & 32'hFFFF_FFFE
-- [ ] T013 [US1] Implement branch redirect logic: when is_branch=1 && branch_taken=1, redirect_valid=1, redirect_pc = pc_curr + imm_b
-- [ ] T014 [US1] Implement link_pc = pc_curr + 32'd4 for both jal and jalr
-- [ ] T015 [US1] Implement default case: when no operation selected, redirect_valid=0
+- [X] T011 [US1] Implement JAL logic: when is_jal=1, redirect_valid=1, redirect_pc = pc_curr + imm_j
+- [X] T012 [US1] Implement JALR logic: when is_jalr=1, redirect_valid=1, redirect_pc = (rs1_val + imm_i) & 32'hFFFF_FFFE
+- [X] T013 [US1] Implement branch redirect logic: when is_branch=1 && branch_taken=1, redirect_valid=1, redirect_pc = pc_curr + imm_b
+- [X] T014 [US1] Implement link_pc = pc_curr + 32'd4 for both jal and jalr
+- [X] T015 [US1] Implement default case: when no operation selected, redirect_valid=0
 
 ### Verification for User Story 1
 
-- [ ] T016 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v"`
-- [ ] T017 [US1] Verify all cocotb tests pass (test_branch_jump_unit.py)
-- [ ] T018 [US1] Verify JALR bit0 masking is enforced per spec
+- [X] T016 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v"`
+- [X] T017 [US1] Verify all cocotb tests pass (test_branch_jump_unit.py)
+- [X] T018 [US1] Verify JALR bit0 masking is enforced per spec
 
 **Checkpoint**: Branch/Jump unit fully functional and testable independently
 
@@ -82,14 +82,14 @@
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T022 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
-- [ ] T023 Verify all file changes are within whitelist:
+- [X] T022 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
+- [X] T023 Verify all file changes are within whitelist:
   - `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v`
   - `tests/test_branch_jump_unit.py`
   - `tests/asm/test_auipc_jal.S`
   - `tests/asm/test_auipc_jalr.S`
-- [ ] T024 Update PROGRESS.md to mark BJU-001 as implemented
-- [ ] T025 [P] Generate execution report with redirect coverage table
+- [X] T024 Update PROGRESS.md to mark BJU-001 as implemented
+- [X] T025 [P] Generate execution report with redirect coverage table
 
 ---
 

@@ -42,8 +42,8 @@
 - [ ] T003 [P] [US1] Create `tests/test_imm_gen.py` with failing test for I-type immediate (imm_sel=3'b000)
 - [ ] T004 [P] [US1] Add failing test for S-type immediate (imm_sel=3'b001)
 - [ ] T005 [US1] Add failing test for B-type immediate (imm_sel=3'b010)
-- [ ] T006 [US1] Add failing test for J-type immediate (imm_sel=3'b011)
-- [ ] T007 [US1] Add failing test for U-type immediate (imm_sel=3'b100)
+- [ ] T006 [US1] Add failing test for U-type immediate (imm_sel=3'b011)
+- [ ] T007 [US1] Add failing test for J-type immediate (imm_sel=3'b100)
 - [ ] T008 [US1] Add failing test for negative I-type (sign-extension verification)
 - [ ] T009 [US1] Add failing test for negative S-type (sign-extension verification)
 - [ ] T010 [US1] Add failing test for negative B-type (sign-extension verification)
@@ -56,8 +56,8 @@
 - [ ] T014 [US1] Implement I-type: imm_out = {{20{instr[31]}}, instr[31:20]} when imm_sel=3'b000
 - [ ] T015 [US1] Implement S-type: imm_out = {{20{instr[31]}}, instr[31:25], instr[11:7]} when imm_sel=3'b001
 - [ ] T016 [US1] Implement B-type: imm_out = {{20{instr[31]}}, instr[7], instr[30:25], instr[11:8], 1'b0} when imm_sel=3'b010
-- [ ] T017 [US1] Implement J-type: imm_out = {{11{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0} when imm_sel=3'b011
-- [ ] T018 [US1] Implement U-type: imm_out = {instr[31:12], 12'b0} when imm_sel=3'b100
+- [ ] T017 [US1] Implement U-type: imm_out = {instr[31:12], 12'b0} when imm_sel=3'b011
+- [ ] T018 [US1] Implement J-type: imm_out = {{11{instr[31]}}, instr[30:21], instr[19:12], instr[20], 1'b0} when imm_sel=3'b100
 - [ ] T019 [US1] Implement default case: imm_out = 32'h0000_0000 for invalid imm_sel (3'b101+)
 - [ ] T020 [US1] Ensure pure combinational logic (no registers)
 

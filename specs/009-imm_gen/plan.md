@@ -87,8 +87,8 @@ No unknowns requiring research. RISC-V immediate encoding is well-defined:
 | 3'b000 | I-type | {{20{instr[31]}}, instr[31:20]} |
 | 3'b001 | S-type | {{20{instr[31]}}, instr[31:25], instr[11:7]} |
 | 3'b010 | B-type | {{20{instr[31]}}, instr[7], instr[30:25], instr[11:8], 1'b0} |
-| 3'b011 | J-type | {{11{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0} |
-| 3'b100 | U-type | {instr[31:12], 12'b0} |
+| 3'b011 | U-type | {instr[31:12], 12'b0} |
+| 3'b100 | J-type | {{11{instr[31]}}, instr[30:21], instr[19:12], instr[20], 1'b0} |
 | 3'b101+ | Invalid | 32'h0000_0000 |
 
 ## Complexity Tracking

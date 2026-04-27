@@ -60,7 +60,7 @@ As a CPU decode unit, IMM-001 must generate correct U-type immediate for lui and
 
 **Acceptance Scenarios**:
 
-1. **Given** imm_sel=100, instr with U-type encoding, **When** inputs stable, **Then** imm_out = {instr[31:12], 12'b0}
+1. **Given** imm_sel=011, instr with U-type encoding, **When** inputs stable, **Then** imm_out = {instr[31:12], 12'b0}
 
 ---
 
@@ -74,7 +74,7 @@ As a CPU decode unit, IMM-001 must generate correct J-type immediate for jal.
 
 **Acceptance Scenarios**:
 
-1. **Given** imm_sel=011, instr with J-type encoding, **When** inputs stable, **Then** imm_out = {12{instr[31]}, instr[19:12], instr[20], instr[30:21], 1'b0}
+1. **Given** imm_sel=100, instr with J-type encoding, **When** inputs stable, **Then** imm_out = {11{instr[31]}, instr[30:21], instr[19:12], instr[20], 1'b0}
 
 ---
 
@@ -99,8 +99,8 @@ As a CPU decode unit, IMM-001 must handle unknown selector values deterministica
 - **FR-001**: IMM-001 MUST output correct I-type immediate when imm_sel=000
 - **FR-002**: IMM-001 MUST output correct S-type immediate when imm_sel=001
 - **FR-003**: IMM-001 MUST output correct B-type immediate when imm_sel=010
-- **FR-004**: IMM-001 MUST output correct J-type immediate when imm_sel=011
-- **FR-005**: IMM-001 MUST output correct U-type immediate when imm_sel=100
+- **FR-004**: IMM-001 MUST output correct U-type immediate when imm_sel=011
+- **FR-005**: IMM-001 MUST output correct J-type immediate when imm_sel=100
 - **FR-006**: IMM-001 MUST output 32'h0000_0000 when imm_sel > 100
 - **FR-007**: Selection MUST be combinational (no internal state)
 

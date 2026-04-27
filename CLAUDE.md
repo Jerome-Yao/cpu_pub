@@ -13,3 +13,10 @@ shell commands, and other important information, read the current plan at:
 
 # upon each new chat
 - read `01-agent-bootstrap-prompts.md` first
+
+# Verilog 注意事项
+- J-type/B-type 立即数包含非连续位（如 bit[11] 和 bits[19:12]），**禁止**用拼接操作符 `{A,B,C}` 表达，会连续排列而非目标位置。**必须**用显式位选择赋值：`r[11]=x; r[19:12]=y;`
+
+# test command
+uv run make <test_module_name>
+e.g `uv run make alu`

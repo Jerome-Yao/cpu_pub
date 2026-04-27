@@ -16,8 +16,8 @@
 
 **Purpose**: Verify project structure
 
-- [ ] T001 Create test directory structure `tests/` if not present
-- [ ] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v` is accessible
+- [X] T001 Create test directory structure `tests/` if not present
+- [X] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v` is accessible
 
 ---
 
@@ -39,30 +39,30 @@
 
 > **NOTE**: Per work packet CTRL-001, tests MUST be written and FAIL before implementation
 
-- [ ] T003 [P] [US1] Create `tests/test_controller.py` with failing test for and instruction decode (alu_op=4'b0000, reg_write_en=1, src2_is_imm=1)
-- [ ] T004 [P] [US1] Add failing test for sll instruction decode (alu_op=4'b0001)
-- [ ] T005 [US1] Add failing test for sra instruction decode (alu_op=4'b0010)
-- [ ] T006 [US1] Add failing test for lui+add combined flow marker
-- [ ] T007 [US1] Add failing test for jal+auipc scenario control flow
-- [ ] T008 [US1] Add failing test for jalr+auipc scenario control flow
-- [ ] T009 [US1] Add failing test for invalid instruction (ctrl_valid=0 expected)
+- [X] T003 [P] [US1] Create `tests/test_controller.py` with failing test for and instruction decode (alu_op=4'b0000, reg_write_en=1, src2_is_imm=1)
+- [X] T004 [P] [US1] Add failing test for sll instruction decode (alu_op=4'b0001)
+- [X] T005 [US1] Add failing test for sra instruction decode (alu_op=4'b0010)
+- [X] T006 [US1] Add failing test for lui+add combined flow marker
+- [X] T007 [US1] Add failing test for jal+auipc scenario control flow
+- [X] T008 [US1] Add failing test for jalr+auipc scenario control flow
+- [X] T009 [US1] Add failing test for invalid instruction (ctrl_valid=0 expected)
 
 ### Implementation for User Story 1
 
-- [ ] T010 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v` with interface (instr[31:0], alu_op[3:0], reg_write_en, src2_is_imm, ctrl_valid)
-- [ ] T011 [US1] Implement combinational decode logic for known instructions (and, sll, sra)
-- [ ] T012 [US1] Implement decode for lui+add combined flow marker
-- [ ] T013 [US1] Implement decode for jal+auipc combined scenario control flow
-- [ ] T014 [US1] Implement decode for jalr+auipc combined scenario control flow
-- [ ] T015 [US1] Ensure unsupported instruction sets ctrl_valid=0 without latch inference
-- [ ] T016 [US1] Verify no latch inference (use default case in case statement)
+- [X] T010 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v` with interface (instr[31:0], alu_op[3:0], reg_write_en, src2_is_imm, ctrl_valid)
+- [X] T011 [US1] Implement combinational decode logic for known instructions (and, sll, sra)
+- [X] T012 [US1] Implement decode for lui+add combined flow marker
+- [X] T013 [US1] Implement decode for jal+auipc combined scenario control flow
+- [X] T014 [US1] Implement decode for jalr+auipc combined scenario control flow
+- [X] T015 [US1] Ensure unsupported instruction sets ctrl_valid=0 without latch inference
+- [X] T016 [US1] Verify no latch inference (use default case in case statement)
 
 ### Verification for User Story 1
 
-- [ ] T017 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v"`
-- [ ] T018 [US1] Verify all controller tests pass (test_controller.py)
-- [ ] T019 [US1] Verify instruction coverage summary shows all required instructions covered
-- [ ] T020 [US1] Verify auipc+jump combined scenarios match expected control behavior
+- [X] T017 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v"`
+- [X] T018 [US1] Verify all controller tests pass (test_controller.py)
+- [X] T019 [US1] Verify instruction coverage summary shows all required instructions covered
+- [X] T020 [US1] Verify auipc+jump combined scenarios match expected control behavior
 
 **Checkpoint**: Controller fully functional and testable independently
 
@@ -70,12 +70,12 @@
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T021 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
-- [ ] T022 Verify all file changes are within whitelist:
+- [X] T021 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
+- [X] T022 Verify all file changes are within whitelist:
   - `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v`
   - `tests/test_controller.py`
-- [ ] T023 Update PROGRESS.md to mark CTRL-001 status
-- [ ] T024 [P] Generate execution report with instruction coverage summary
+- [X] T023 Update PROGRESS.md to mark CTRL-001 status
+- [X] T024 [P] Generate execution report with instruction coverage summary
 
 ---
 
