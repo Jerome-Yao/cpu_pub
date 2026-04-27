@@ -2,6 +2,7 @@
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan at:
 - docs/ai-workflow/PROGRESS.md (implementation progress)
+- specs/010-fib_unit/plan.md (fib_unit implementation plan)
 <!-- SPECKIT END -->
 # project information
 - riscv cpu project

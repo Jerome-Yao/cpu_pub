@@ -1,6 +1,6 @@
 # cpu-riscv Implementation Progress
 
-**Last Updated**: 2026-04-24
+**Last Updated**: 2026-04-26
 **Project**: cpu-riscv
 **Constitution**: v0.2.0
 
@@ -17,7 +17,7 @@
 | branch_jump_unit | BJU-001 | ❌ | ❌ | Planned | P1 |
 | lsu | LSU-001 | ❌ | ❌ | Planned | P1 |
 | imm_gen | IMM-001 | ❌ | ❌ | Planned | P1 |
-| fib_unit | FIB-001 | ❌ | ❌ | Not Started | P2 |
+| fib_unit | FIB-001 | ❌ | ❌ | Planned | P2 |
 | popcount8_unit | POP8-001 | ❌ | ❌ | Not Started | P2 |
 | fp16_classify_unit | FP16C-001 | ❌ | ❌ | Not Started | P2 |
 | fp16_q34_unit | FP16Q-001 | ❌ | ❌ | Not Started | P2 |

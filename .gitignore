@@ -32,3 +32,8 @@ sim_build/
 *.runs/impl_1/*
 !*.runs/impl_1/*.bit
 !*.runs/impl_1/*.dcp
+
+.vscode/
+.specify/
+.github/
+.claude/
