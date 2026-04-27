@@ -30,7 +30,11 @@ module regfile (
     // Write port
     input  wire        wr_en,
     input  wire [4:0]  wr_addr,
-    input  wire [31:0] wr_data
+    input  wire [31:0] wr_data,
+
+    // Debug read port (combinational, for testing)
+    input  wire [4:0]  dbg_addr,
+    output wire [31:0] dbg_data
 );
 
     // =========================================================================
@@ -85,6 +89,12 @@ module regfile (
             rd_data2 = regs[rd_addr2];
         end
     end
+
+    // =========================================================================
+    // Debug Read Port (Combinational)
+    // =========================================================================
+    // Separate combinational read for testing - doesn't affect normal reads
+    assign dbg_data = (dbg_addr == 5'd0) ? 32'h00000000 : regs[dbg_addr];
 
     // =========================================================================
     // Assertions

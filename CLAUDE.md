@@ -20,3 +20,6 @@ shell commands, and other important information, read the current plan at:
 # test command
 uv run make <test_module_name>
 e.g `uv run make alu`
+
+# test
+- when test, you can add debug code (verilog or python) as needed, but please remove them before submission.

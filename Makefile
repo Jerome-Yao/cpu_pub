@@ -28,3 +28,21 @@ endef
 
 MODULES := alu controller decode_unit fetch_unit imm_gen regfile branch_jump_unit wb_mux lsu
 $(foreach mod,$(MODULES),$(eval $(call MODULE_TEMPLATE,$(mod))))
+
+# cpu_riscv_top needs all 9 sub-modules as sources
+CPU_RISCV_TOP_SOURCES := \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/cpu_riscv_top.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fetch_unit.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/decode_unit.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/imm_gen.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/lsu.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v
+
+.PHONY: cpu_riscv_top
+cpu_riscv_top:
+	$(MAKE) clean SIM=$(SIM) TOPLEVEL=cpu_riscv_top COCOTB_TEST_MODULES=test_cpu_riscv_top VERILOG_SOURCES="$(CPU_RISCV_TOP_SOURCES)" RESULTS_FILE=results.xml
+	$(MAKE) SIM=$(SIM) TOPLEVEL=cpu_riscv_top COCOTB_TEST_MODULES=test_cpu_riscv_top VERILOG_SOURCES="$(CPU_RISCV_TOP_SOURCES)" RESULTS_FILE=results.xml
