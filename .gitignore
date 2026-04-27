@@ -37,3 +37,5 @@ sim_build/
 .specify/
 .github/
 .claude/
+
+__pycache__/

@@ -60,7 +60,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T016 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v"`
+- [ ] T016 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_branch_jump_unit TOPLEVEL=branch_jump_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v"`
 - [ ] T017 [US1] Verify all cocotb tests pass (test_branch_jump_unit.py)
 - [ ] T018 [US1] Verify JALR bit0 masking is enforced per spec
 

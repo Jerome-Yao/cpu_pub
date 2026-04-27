@@ -16,8 +16,8 @@
 
 **Purpose**: Verify project structure matches plan
 
-- [ ] T001 Create test directory `tests/` if not present
-- [ ] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v` is accessible
+- [X] T001 Create test directory `tests/` if not present
+- [X] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v` is accessible
 
 ---
 
@@ -39,28 +39,28 @@
 
 > **NOTE**: Per work packet RF-001, tests MUST be written and FAIL before implementation
 
-- [ ] T003 [P] [US1] Create `tests/test_regfile.py` with failing test for reset values (all registers init to 0)
-- [ ] T004 [P] [US1] Add failing test for write and readback (write to reg, read same reg)
-- [ ] T005 [US1] Add failing test for x0 write ignore (write to x0, verify still reads 0)
-- [ ] T006 [US1] Add failing test for dual read ports (write to reg, read via both ports simultaneously)
-- [ ] T007 [US1] Add failing test for back-to-back writes edge case
+- [X] T003 [P] [US1] Create `tests/test_regfile.py` with failing test for reset values (all registers init to 0)
+- [X] T004 [P] [US1] Add failing test for write and readback (write to reg, read same reg)
+- [X] T005 [US1] Add failing test for x0 write ignore (write to x0, verify still reads 0)
+- [X] T006 [US1] Add failing test for dual read ports (write to reg, read via both ports simultaneously)
+- [X] T007 [US1] Add failing test for back-to-back writes edge case
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v` with interface:
+- [X] T008 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v` with interface:
   - Inputs: clk, rst_n, rd_addr1[4:0], rd_addr2[4:0], wr_en, wr_addr[4:0], wr_data[31:0]
   - Outputs: rd_data1[31:0], rd_data2[31:0]
-- [ ] T009 [US1] Implement 32x32 register array (regs[31:1], regs[0] hardwired to 0)
-- [ ] T010 [US1] Implement combinational read logic for both ports (rd_data1, rd_data2)
-- [ ] T011 [US1] Implement sequential write logic on clk edge when wr_en=1
-- [ ] T012 [US1] Implement x0 ignore: when wr_addr==5'd0, ignore write operation
-- [ ] T013 [US1] Implement reset behavior per architecture spec (verify with spec if auto-reset or manual)
+- [X] T009 [US1] Implement 32x32 register array (regs[31:1], regs[0] hardwired to 0)
+- [X] T010 [US1] Implement combinational read logic for both ports (rd_data1, rd_data2)
+- [X] T011 [US1] Implement sequential write logic on clk edge when wr_en=1
+- [X] T012 [US1] Implement x0 ignore: when wr_addr==5'd0, ignore write operation
+- [X] T013 [US1] Implement reset behavior per architecture spec (verify with spec if auto-reset or manual)
 
 ### Verification for User Story 1
 
-- [ ] T014 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_regfile TOPLEVEL=regfile VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v"`
-- [ ] T015 [US1] Verify all cocotb tests pass (test_regfile.py)
-- [ ] T016 [US1] Verify x0 always reads zero and write ignore behavior is correct
+- [X] T014 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_regfile TOPLEVEL=regfile VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v"` (PYTHONPATH=tests is set in Makefile)
+- [X] T015 [US1] Verify all cocotb tests pass (test_regfile.py)
+- [X] T016 [US1] Verify x0 always reads zero and write ignore behavior is correct
 
 **Checkpoint**: Register file fully functional and testable independently
 
@@ -68,12 +68,12 @@
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T017 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
-- [ ] T018 Verify all file changes are within whitelist:
+- [X] T017 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
+- [X] T018 Verify all file changes are within whitelist:
   - `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/regfile.v`
   - `tests/test_regfile.py`
-- [ ] T019 Update PROGRESS.md to mark RF-001 as implemented
-- [ ] T020 [P] Generate execution report with evidence
+- [X] T019 Update PROGRESS.md to mark RF-001 as implemented
+- [X] T020 [P] Generate execution report with evidence
 
 ---
 

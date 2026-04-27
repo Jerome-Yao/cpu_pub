@@ -59,7 +59,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T017 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v"`
+- [ ] T017 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_controller TOPLEVEL=controller VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/controller.v"`
 - [ ] T018 [US1] Verify all controller tests pass (test_controller.py)
 - [ ] T019 [US1] Verify instruction coverage summary shows all required instructions covered
 - [ ] T020 [US1] Verify auipc+jump combined scenarios match expected control behavior

@@ -63,7 +63,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T021 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_imm_gen TOPLEVEL=imm_gen VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/imm_gen.v"`
+- [ ] T021 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_imm_gen TOPLEVEL=imm_gen VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/imm_gen.v"`
 - [ ] T022 [US1] Verify all cocotb tests pass (test_imm_gen.py)
 - [ ] T023 [US1] Verify sign-extension, all 5 types, and invalid selector cases all pass
 

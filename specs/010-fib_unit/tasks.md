@@ -58,7 +58,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T016 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_fib_unit TOPLEVEL=fib_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fib_unit.v"`
+- [ ] T016 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_fib_unit TOPLEVEL=fib_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fib_unit.v"`
 - [ ] T017 [US1] Verify all cocotb tests pass (test_fib_unit.py)
 - [ ] T018 [US1] Verify acc_done and acc_err protocol is deterministic per spec
 

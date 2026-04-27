@@ -72,7 +72,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T025 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_decode_unit TOPLEVEL=decode_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/decode_unit.v"`
+- [ ] T025 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_decode_unit TOPLEVEL=decode_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/decode_unit.v"`
 - [ ] T026 [US1] Verify all cocotb tests pass (test_decode_unit.py)
 - [ ] T027 [US1] Verify imm_sel encoding matches architecture decode table per plan.md
 

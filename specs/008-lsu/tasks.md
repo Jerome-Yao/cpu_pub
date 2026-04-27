@@ -60,7 +60,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T018 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_lsu TOPLEVEL=lsu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/lsu.v"`
+- [ ] T018 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_lsu TOPLEVEL=lsu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/lsu.v"`
 - [ ] T019 [US1] Verify all cocotb tests pass (test_lsu.py)
 - [ ] T020 [US1] Verify load, store, handshake, and alignment edge cases all pass
 

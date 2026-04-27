@@ -8,6 +8,7 @@ shell commands, and other important information, read the current plan at:
 - riscv cpu project
 - structure in vivado style
 - use cocobt to simulate and test
+- use uv to manage python dependencies
 - use github/speckit ai workflow
 
 # upon each new chat

@@ -60,7 +60,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T018 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_fetch_unit TOPLEVEL=fetch_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fetch_unit.v"`
+- [ ] T018 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_fetch_unit TOPLEVEL=fetch_unit VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fetch_unit.v"`
 - [ ] T019 [US1] Verify all cocotb tests pass (test_fetch_unit.py)
 - [ ] T020 [US1] Verify reset, redirect, stall, flush edge cases all pass
 

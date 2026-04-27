@@ -16,8 +16,8 @@
 
 **Purpose**: Verify project structure matches plan
 
-- [ ] T001 Create test directory `tests/` if not present
-- [ ] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v` is accessible
+- [x] T001 Create test directory `tests/` if not present
+- [x] T002 [P] Verify RTL location `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v` is accessible
 
 ---
 
@@ -39,27 +39,27 @@
 
 > **NOTE**: Per work packet ALU-001, tests MUST be written and FAIL before implementation
 
-- [ ] T003 [P] [US1] Create `tests/test_alu.py` with failing test for and operation (op_sel=4'b0000)
-- [ ] T004 [P] [US1] Add failing test for sll operation (op_sel=4'b0001, shift amount from src2[4:0])
-- [ ] T005 [US1] Add failing test for sra operation (op_sel=4'b0010, arithmetic right shift)
-- [ ] T006 [US1] Add failing test for shift by 0 edge case
-- [ ] T007 [US1] Add failing test for shift by 31 edge case
-- [ ] T008 [US1] Add failing test for sra with negative input (sign extension verification)
+- [x] T003 [P] [US1] Create `tests/test_alu.py` with failing test for and operation (op_sel=4'b0000)
+- [x] T004 [P] [US1] Add failing test for sll operation (op_sel=4'b0001, shift amount from src2[4:0])
+- [x] T005 [US1] Add failing test for sra operation (op_sel=4'b0010, arithmetic right shift)
+- [x] T006 [US1] Add failing test for shift by 0 edge case
+- [x] T007 [US1] Add failing test for shift by 31 edge case
+- [x] T008 [US1] Add failing test for sra with negative input (sign extension verification)
 
 ### Implementation for User Story 1
 
-- [ ] T009 [P] [US1] Create `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v` with interface (clk, rst_n, op_sel[3:0], src1[31:0], src2[31:0], result[31:0], result_valid)
-- [ ] T010 [US1] Implement and operation: result = src1 & src2 when op_sel=4'b0000
-- [ ] T011 [US1] Implement sll operation: result = src1 << src2[4:0] when op_sel=4'b0001
-- [ ] T012 [US1] Implement sra operation: result = $signed(src1) >>> src2[4:0] when op_sel=4'b0010
-- [ ] T013 [US1] Drive result_valid combinatorially based on op_sel validity
-- [ ] T014 [US1] Add default case for invalid op_sel (result=0, result_valid=0)
+- [x] T009 [P] [US1] Create alu.v with interface` with interface (clk, rst_n, op_sel[3:0], src1[31:0], src2[31:0], result[31:0], result_valid)
+- [x] T010 [US1] Implement and operation: result = src1 & src2 when op_sel=4'b0000
+- [x] T011 [US1] Implement sll operation: result = src1 << src2[4:0] when op_sel=4'b0001
+- [x] T012 [US1] Implement sra operation: result = $signed(src1) >>> src2[4:0] when op_sel=4'b0010
+- [x] T013 [US1] Drive result_valid combinatorially based on op_sel validity
+- [x] T014 [US1] Add default case for invalid op_sel (result=0, result_valid=0)
 
 ### Verification for User Story 1
 
-- [ ] T015 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_alu TOPLEVEL=alu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v"`
-- [ ] T016 [US1] Verify all cocotb tests pass (test_alu.py)
-- [ ] T017 [US1] Verify shift by 0, shift by 31, and negative sra cases produce correct results
+- [x] T015 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_alu TOPLEVEL=alu VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v"`
+- [x] T016 [US1] Verify all cocotb tests pass (test_alu.py)
+- [x] T017 [US1] Verify shift by 0, shift by 31, and negative sra cases produce correct results
 
 **Checkpoint**: ALU fully functional and testable independently
 
@@ -67,13 +67,13 @@
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T018 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
-- [ ] T019 Verify all file changes are within whitelist:
+- [x] T018 [P] Code cleanup: ensure industrial Verilog style with big-tech company comments
+- [x] T019 Verify all file changes are within whitelist:
   - `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v`
   - `tests/test_alu.py`
   - `Makefile` (only if adding ALU test target)
-- [ ] T020 Update PROGRESS.md to mark ALU-001 as implemented
-- [ ] T021 [P] Generate execution report with evidence
+- [x] T020 Update PROGRESS.md to mark ALU-001 as implemented
+- [x] T021 [P] Generate execution report with evidence
 
 ---
 

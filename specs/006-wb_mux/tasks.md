@@ -60,7 +60,7 @@
 
 ### Verification for User Story 1
 
-- [ ] T018 [US1] Run unit tests: `make SIM=icarus COCOTB_TEST_MODULES=test_wb_mux TOPLEVEL=wb_mux VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v"`
+- [ ] T018 [US1] Run unit tests: `source .venv/bin/activate && make SIM=icarus COCOTB_TEST_MODULES=test_wb_mux TOPLEVEL=wb_mux VERILOG_SOURCES="$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v"`
 - [ ] T019 [US1] Verify all wb_mux tests pass (test_wb_mux.py)
 - [ ] T020 [US1] Verify selector truth table: all 4 valid selectors + 4 invalid selectors covered
 
