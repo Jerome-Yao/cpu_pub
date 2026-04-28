@@ -14,7 +14,7 @@ module lsu(
     input  [31:0] dmem_rdata,    // Memory read data
     input         dmem_ready,     // Memory ready
     output reg    lsu_done,       // Operation complete
-    output reg[31:0] load_result, // Loaded data
+    output reg [31:0] load_result, // Loaded data
     output        dmem_valid,    // Memory request valid
     output        dmem_we,       // Memory write enable
     output [31:0] dmem_addr,     // Memory address
@@ -57,11 +57,11 @@ module lsu(
         case (state)
             IDLE: begin
                 if (lsu_valid & misaligned) begin
-                    next_state = DONE;  // Misaligned - complete immediately
+                    next_state = DONE;
                 end else if (lsu_valid & ~misaligned & dmem_ready) begin
-                    next_state = DONE;  // Immediate completion when ready
+                    next_state = DONE;
                 end else if (lsu_valid & ~misaligned & ~dmem_ready) begin
-                    next_state = ACT;   // Wait for memory
+                    next_state = ACT;
                 end else begin
                     next_state = IDLE;
                 end
@@ -89,8 +89,7 @@ module lsu(
         end
     end
 
-    // Output logic - combinational based on state
-    // Misaligned access completes immediately without clock transition
+    // Output logic - purely combinational based on state
     wire misaligned_done;
     assign misaligned_done = lsu_valid & misaligned;
 
@@ -100,15 +99,28 @@ module lsu(
 
         case (state)
             IDLE: begin
-                lsu_done = misaligned_done;  // Misaligned completes combinatorially
+                if (misaligned_done) begin
+                    lsu_done = 1'b1;
+                    load_result = 32'h0;
+                end else if (grant_load & dmem_ready) begin
+                    lsu_done = 1'b1;
+                    load_result = dmem_rdata;
+                end else if (grant_store & dmem_ready) begin
+                    lsu_done = 1'b1;
+                end
             end
             ACT: begin
-                lsu_done = 1'b0;
+                if (dmem_ready) begin
+                    lsu_done = 1'b1;
+                    if (is_load) begin
+                        load_result = dmem_rdata;
+                    end
+                end
             end
             DONE: begin
                 lsu_done = 1'b1;
                 if (misaligned) begin
-                    load_result = 32'h0;  // Return 0 for misaligned
+                    load_result = 32'h0;
                 end else if (is_load) begin
                     load_result = dmem_rdata;
                 end
@@ -117,18 +129,6 @@ module lsu(
                 lsu_done = 1'b0;
             end
         endcase
-    end
-
-    // Load result capture on clock edge when entering DONE from ACT
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            load_result <= 32'h0;
-        end else if (state == ACT & dmem_ready) begin
-            // Capture data when memory acknowledges
-            load_result <= dmem_rdata;
-        end else if (state == DONE & misaligned) begin
-            load_result <= 32'h0;
-        end
     end
 
 endmodule

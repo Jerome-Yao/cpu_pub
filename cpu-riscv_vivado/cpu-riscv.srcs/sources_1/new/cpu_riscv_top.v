@@ -34,6 +34,13 @@ module cpu_riscv_top (
     output wire [31:0] dbg_reg_data
 );
 
+`ifdef WAVES
+    initial begin
+        $dumpfile("sim_build/dump.vcd");
+        $dumpvars(0, cpu_riscv_top);
+    end
+`endif
+
     // ============================================================
     // FETCH STAGE SIGNALS
     // ============================================================
@@ -69,6 +76,7 @@ module cpu_riscv_top (
     wire is_jalr;
     wire is_load;
     wire is_store;
+    wire is_auipc;
     wire lsu_valid;
     wire [2:0] wb_sel;
 
@@ -96,10 +104,12 @@ module cpu_riscv_top (
     // ALU SIGNALS
     // ============================================================
     wire [31:0] alu_src2;
+    wire [31:0] alu_src1;
     wire [31:0] alu_res;
     wire alu_valid;
 
     assign alu_src2 = src2_is_imm ? imm_out : rs2_val;
+    assign alu_src1 = is_auipc ? pc_if : rs1_val;
 
     // ============================================================
     // BRANCH/JUMP UNIT SIGNALS
@@ -150,6 +160,7 @@ module cpu_riscv_top (
     assign is_jalr   = dec_valid && (opcode == 7'b1100111);
     assign is_load   = dec_valid && (opcode == 7'b0000011);
     assign is_store  = dec_valid && (opcode == 7'b0100011);
+    assign is_auipc  = dec_valid && (opcode == 7'b0010111);
     assign lsu_valid = is_load || is_store;
 
     // Writeback select: 000=alu, 001=lsu, 010=link
@@ -247,7 +258,7 @@ module cpu_riscv_top (
         .clk          (clk),
         .rst_n        (rst_n),
         .op_sel       (alu_op),
-        .src1         (rs1_val),
+        .src1         (alu_src1),
         .src2         (alu_src2),
         .result       (alu_res),
         .result_valid (alu_valid)

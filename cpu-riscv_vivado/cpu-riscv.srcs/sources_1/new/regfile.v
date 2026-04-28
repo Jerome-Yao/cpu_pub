@@ -45,26 +45,19 @@ module regfile (
     reg [31:0] regs [1:31];
 
     // =========================================================================
-    // Reset Behavior
+    // Reset and Write Behavior
     // =========================================================================
     // On active-low reset, all registers (except x0) are initialized to 0
     // x0 is always 0 regardless of reset
+    // Write occurs on positive clock edge when wr_en is high
+    // Writes to x0 (address 0) are ignored - x0 stays 0
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             integer i;
             for (i = 1; i < 32; i = i + 1) begin
                 regs[i] <= 32'h00000000;
             end
-        end
-    end
-
-    // =========================================================================
-    // Write Logic
-    // =========================================================================
-    // Write occurs on positive clock edge when wr_en is high
-    // Writes to x0 (address 0) are ignored - x0 stays 0
-    always @(posedge clk) begin
-        if (wr_en && (wr_addr != 5'd0)) begin
+        end else if (wr_en && (wr_addr != 5'd0)) begin
             regs[wr_addr] <= wr_data;
         end
     end

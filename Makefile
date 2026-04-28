@@ -46,3 +46,10 @@ CPU_RISCV_TOP_SOURCES := \
 cpu_riscv_top:
 	$(MAKE) clean SIM=$(SIM) TOPLEVEL=cpu_riscv_top COCOTB_TEST_MODULES=test_cpu_riscv_top VERILOG_SOURCES="$(CPU_RISCV_TOP_SOURCES)" RESULTS_FILE=results.xml
 	$(MAKE) SIM=$(SIM) TOPLEVEL=cpu_riscv_top COCOTB_TEST_MODULES=test_cpu_riscv_top VERILOG_SOURCES="$(CPU_RISCV_TOP_SOURCES)" RESULTS_FILE=results.xml
+
+# Waveform dump target — generates sim_build/dump.vcd
+# Usage: uv run make cpu_riscv_top_waves
+# View:  gtkwave sim_build/dump.vcd
+.PHONY: cpu_riscv_top_waves
+cpu_riscv_top_waves:
+	$(MAKE) SIM=$(SIM) TOPLEVEL=cpu_riscv_top COCOTB_TEST_MODULES=test_cpu_riscv_top VERILOG_SOURCES="$(CPU_RISCV_TOP_SOURCES)" RESULTS_FILE=results.xml COMPILE_ARGS="-DWAVES"

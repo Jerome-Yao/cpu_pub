@@ -39,6 +39,7 @@ module imm_gen(
                 r[10:1]  = instr[30:21];       // bits[10:1] = instr[30:21]
                 r[11]    = instr[20];           // bit[11] = instr[20]
                 r[19:12] = instr[19:12];       // bits[19:12] = instr[19:12]
+                r[31:21] = {11{r[20]}};        // sign-extend bit[20]
                 imm_out = r;
             end
 
