@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // ALU - Arithmetic Logic Unit
 // Implements RV32I ALU operations
 // Operation codes:

@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Immediate Generator (IMM-001)
 // Generates sign-extended immediates for RISC-V instruction formats
 // Pure combinational logic - no internal state

@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Writeback Mux (WBM-001)
 // Selects writeback data source based on wb_sel control signal
 // wb_sel: 3'b000=alu, 3'b001=lsu, 3'b010=link, 3'b011=acc, invalid=>0

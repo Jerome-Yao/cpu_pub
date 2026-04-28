@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Fetch Unit (IFU) - Instruction Fetch Stage
 // Handles PC updates, redirects, stalls, and flushes for RISC-V CPU
 //

@@ -1,6 +1,5 @@
 # Controller Cocotb Test Suite
-# Test-First (TDD): These tests should FAIL before controller implementation
-# Covers and, sll, sra, lui, add, jal, jalr, auipc decode + invalid instruction
+# Tests controller decode output signals for RISC-V instructions
 
 import cocotb
 from cocotb.triggers import Timer
@@ -25,66 +24,66 @@ def check_ctrl(dut, exp_alu_op, exp_reg_write_en, exp_src2_is_imm, exp_ctrl_vali
 
 @cocotb.test()
 async def test_and_decode(dut):
-    """and: alu_op=4'b0000, reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """and: alu_op=4'b0000, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0110011, funct3=0b111, funct7=0b0000000)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 1, 1)
+    check_ctrl(dut, 0b0000, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_sll_decode(dut):
-    """sll: alu_op=4'b0001, reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """sll: alu_op=4'b0101, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0110011, funct3=0b001, funct7=0b0000000)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0001, 1, 1, 1)
+    check_ctrl(dut, 0b0101, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_sra_decode(dut):
-    """sra: alu_op=4'b0010, reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """sra: alu_op=4'b0111, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0110011, funct3=0b101, funct7=0b0100000)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0010, 1, 1, 1)
+    check_ctrl(dut, 0b0111, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_lui_decode(dut):
-    """lui: reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """lui: alu_op=4'b1100, reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0110111)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 1, 1)
+    check_ctrl(dut, 0b1100, 1, 1, 1)
 
 
 @cocotb.test()
 async def test_add_decode(dut):
-    """add: reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """add: alu_op=4'b0011, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0110011, funct3=0b000, funct7=0b0000000)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 1, 1)
+    check_ctrl(dut, 0b0011, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_jal_decode(dut):
-    """jal: reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
+    """jal: alu_op=4'b1110, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b1101111)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 0, 1)
+    check_ctrl(dut, 0b1110, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_jalr_decode(dut):
-    """jalr: reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
+    """jalr: alu_op=4'b1110, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b1100111, funct3=0b000)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 0, 1)
+    check_ctrl(dut, 0b1110, 1, 0, 1)
 
 
 @cocotb.test()
 async def test_auipc_decode(dut):
-    """auipc: reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
+    """auipc: alu_op=4'b1101, reg_write_en=1, src2_is_imm=1, ctrl_valid=1"""
     dut.instr.value = rv_instr(0b0010111)
     await Timer(1, unit="ns")
-    check_ctrl(dut, 0b0000, 1, 1, 1)
+    check_ctrl(dut, 0b1101, 1, 1, 1)
 
 
 @cocotb.test()

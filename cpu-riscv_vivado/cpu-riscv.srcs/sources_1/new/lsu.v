@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // LSU - Load Store Unit
 // Handles memory address generation, load/store handshake, and alignment checking
 // Protocol: valid/ready handshake with dmem

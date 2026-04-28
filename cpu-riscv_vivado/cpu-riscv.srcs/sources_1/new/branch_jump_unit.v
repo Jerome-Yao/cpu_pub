@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Branch and Jump Unit (BJU)
 // Calculates branch/jump targets and link addresses for RISC-V CPU
 //

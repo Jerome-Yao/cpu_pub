@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Controller - Instruction Decode to Control Signal Mapping
 // Implements CTRL-001: decode known instructions into control outputs
 // Pure combinational logic, no latch inference (full case coverage)

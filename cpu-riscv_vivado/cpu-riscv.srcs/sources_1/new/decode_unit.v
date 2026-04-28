@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // Decode Unit - Instruction Field Extraction
 // Implements DEC-001: opcode, register indices, funct fields, immediate type select
 // Pure combinational logic, single-cycle output

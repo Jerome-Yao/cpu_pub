@@ -14,7 +14,10 @@
 - the project use cocotb for simulation and testing. Make sure you follow the cocotb conventions for testbenches and test cases. The official document can be found in `docs/ai-workflow/cocotb_doc/`. 
 
 # test command
-uv run test_runner.py
+uv run python test_runner.py              # 运行集成测试 (默认)
+uv run python test_runner.py --all         # 运行所有测试      
+uv run python test_runner.py test_cpu_riscv_top_complex  # 运行特定测试
+uv run python test_runner.py --list        # 列出所有测试 
 
 # test
 - when test, you can add debug code (verilog or python) as needed, but please remove them before submission.

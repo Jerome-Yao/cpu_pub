@@ -51,10 +51,10 @@ async def test_and_simple(dut):
 
 @cocotb.test()
 async def test_sll_operation(dut):
-    """Test SLL operation (op_sel=4'b0001)"""
+    """Test SLL operation (op_sel=4'b0101)"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0001
+    dut.op_sel.value = 0b0101
     dut.src1.value = 0x0000_0001
     dut.src2.value = 4
 
@@ -70,7 +70,7 @@ async def test_sll_by_0(dut):
     """Test SLL with shift amount 0 (edge case)"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0001
+    dut.op_sel.value = 0b0101
     dut.src1.value = 0xDEAD_BEEF
     dut.src2.value = 0
 
@@ -85,7 +85,7 @@ async def test_sll_by_31(dut):
     """Test SLL with shift amount 31 (edge case)"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0001
+    dut.op_sel.value = 0b0101
     dut.src1.value = 0x0000_0001
     dut.src2.value = 31
 
@@ -100,7 +100,7 @@ async def test_sra_positive(dut):
     """Test SRA operation with positive number"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0010
+    dut.op_sel.value = 0b0111
     dut.src1.value = 0x8000_0000
     dut.src2.value = 1
 
@@ -116,7 +116,7 @@ async def test_sra_negative(dut):
     """Test SRA operation with negative input (sign extension verification)"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0010
+    dut.op_sel.value = 0b0111
     dut.src1.value = 0xF000_0000  # Negative: MSB set
     dut.src2.value = 4
 
@@ -132,7 +132,7 @@ async def test_sra_by_0(dut):
     """Test SRA with shift amount 0 (edge case)"""
     await reset_dut(dut)
 
-    dut.op_sel.value = 0b0010
+    dut.op_sel.value = 0b0111
     dut.src1.value = 0xDEAD_BEEF
     dut.src2.value = 0
 
