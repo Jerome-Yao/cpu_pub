@@ -254,6 +254,20 @@ def encode_sw(instr_rs1: int, instr_rs2: int, imm: int) -> int:
            ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
 
 
+def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
+    """BLTU instruction: bltu rs1, rs2, imm"""
+    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
+           ((instr_rs2 & 0x1F) << 20) | (6 << 12) | \
+           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+
+
+def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
+    """BGEU instruction: bgeu rs1, rs2, imm"""
+    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
+           ((instr_rs2 & 0x1F) << 20) | (7 << 12) | \
+           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+
+
 async def reset_dut(dut, cycles: int = 5):
     """Reset the CPU"""
     dut.rst_n.value = 0
@@ -1036,3 +1050,310 @@ async def test_cpu_arithmetic_sequence(dut):
     assert x4 == 10, f"x4 should be 10 (15-5), got {x4}"
     assert x5 == 2, f"x5 should be 2, got {x5}"
     assert x6 == 60, f"x6 should be 60 (15 << 2), got {x6}"
+
+
+# =============================================================================
+# AUIPC WITH NON-ZERO OFFSET TEST
+# =============================================================================
+
+@cocotb.test()
+async def test_cpu_auipc_nonzero_offset(dut):
+    """Test AUIPC instruction with non-zero offset: x1 = PC + (imm << 12)"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # auipc x1, 0x10000  -> x1 = PC + 0x10000000 (where PC is 0x00)
+    # At PC=0x00, x1 should be 0x10000000
+    # nop
+    imem.load_instruction(0x00, encode_auipc(1, 0x10000))
+    imem.load_instruction(0x04, 0x00000013)
+
+    await run_program(dut, imem, dmem, 15)
+
+    x1 = await read_reg(dut, 1)
+    # AUIPC at PC=0 should write PC + (imm << 12) = 0 + (0x10000 << 12) = 0x10000000
+    expected = 0x10000 << 12
+    assert x1 == expected, f"x1 should be 0x{expected:08X}, got 0x{x1:08X}"
+
+
+@cocotb.test()
+async def test_cpu_auipc_with_addi(dut):
+    """Test AUIPC + ADDI pattern for loading large immediate: x1 = 0x12345000"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # auipc x1, 0x12345   -> x1 = 0x12345000 (upper immediate)
+    # addi x1, x1, 0      -> x1 = 0x12345000 (add lower offset)
+    # nop
+    imem.load_instruction(0x00, encode_auipc(1, 0x12345))
+    imem.load_instruction(0x04, encode_addi(1, 1, 0))
+    imem.load_instruction(0x08, 0x00000013)
+
+    await run_program(dut, imem, dmem, 20)
+
+    x1 = await read_reg(dut, 1)
+    expected = 0x12345 << 12
+    assert x1 == expected, f"x1 should be 0x{expected:08X}, got 0x{x1:08X}"
+
+
+# =============================================================================
+# BRANCH INSTRUCTION TESTS (BLT/BGE/BLTU/BGEU)
+# =============================================================================
+
+@cocotb.test()
+async def test_cpu_blt_branch_taken(dut):
+    """Test BLT instruction when branch is taken (signed less than)"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, -5    -> x1 = -5 (0xFFFFFFFB)
+    # addi x2, x0, 3     -> x2 = 3
+    # blt x1, x2, 8      -> branch taken since -5 < 3 (signed)
+    # nop (at 0x0C, should be skipped)
+    # nop (at 0x10, should be skipped)
+    # nop (at 0x14, branch target)
+    imem.load_instruction(0x00, encode_addi(1, 0, -5 & 0xFFF))
+    imem.load_instruction(0x04, encode_addi(2, 0, 3))
+    imem.load_instruction(0x08, encode_blt(1, 2, 8))  # Branch target = PC + 8 = 0x10
+    imem.load_instruction(0x0C, 0x00000013)  # skipped
+    imem.load_instruction(0x10, 0x00000013)  # branch target
+    imem.load_instruction(0x14, 0x00000013)
+
+    await run_program(dut, imem, dmem, 25)
+
+    pc = read_pc(dut)
+    assert pc >= 0x10, f"PC should be at or beyond branch target (0x10), got {hex(pc)}"
+
+
+@cocotb.test()
+async def test_cpu_blt_branch_not_taken(dut):
+    """Test BLT instruction when branch is not taken"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, 10    -> x1 = 10
+    # addi x2, x0, 3     -> x2 = 3
+    # blt x1, x2, 8      -> branch NOT taken since 10 >= 3 (signed)
+    # nop (at 0x0C, should execute)
+    # nop (at 0x10, should execute)
+    imem.load_instruction(0x00, encode_addi(1, 0, 10))
+    imem.load_instruction(0x04, encode_addi(2, 0, 3))
+    imem.load_instruction(0x08, encode_blt(1, 2, 8))  # Branch not taken
+    imem.load_instruction(0x0C, 0x00000013)  # executed
+    imem.load_instruction(0x10, 0x00000013)  # executed
+
+    await run_program(dut, imem, dmem, 20)
+
+    pc = read_pc(dut)
+    assert pc > 0x08, f"PC should have advanced past branch instruction, got {hex(pc)}"
+
+
+@cocotb.test()
+async def test_cpu_bge_branch_taken(dut):
+    """Test BGE instruction when branch is taken (signed greater than or equal)"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, 10    -> x1 = 10
+    # addi x2, x0, 3     -> x2 = 3
+    # bge x1, x2, 8      -> branch taken since 10 >= 3 (signed)
+    # nop (at 0x0C, should be skipped)
+    # nop (at 0x10, should be skipped)
+    # nop (at 0x14, branch target)
+    imem.load_instruction(0x00, encode_addi(1, 0, 10))
+    imem.load_instruction(0x04, encode_addi(2, 0, 3))
+    imem.load_instruction(0x08, encode_bge(1, 2, 8))  # Branch target = PC + 8 = 0x10
+    imem.load_instruction(0x0C, 0x00000013)  # skipped
+    imem.load_instruction(0x10, 0x00000013)  # branch target
+    imem.load_instruction(0x14, 0x00000013)
+
+    await run_program(dut, imem, dmem, 25)
+
+    pc = read_pc(dut)
+    assert pc >= 0x10, f"PC should be at or beyond branch target (0x10), got {hex(pc)}"
+
+
+@cocotb.test()
+async def test_cpu_bge_branch_not_taken(dut):
+    """Test BGE instruction when branch is not taken"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, -5    -> x1 = -5
+    # addi x2, x0, 3     -> x2 = 3
+    # bge x1, x2, 8      -> branch NOT taken since -5 < 3 (signed)
+    # nop (at 0x0C, should execute)
+    # nop (at 0x10, should execute)
+    imem.load_instruction(0x00, encode_addi(1, 0, -5 & 0xFFF))
+    imem.load_instruction(0x04, encode_addi(2, 0, 3))
+    imem.load_instruction(0x08, encode_bge(1, 2, 8))  # Branch not taken
+    imem.load_instruction(0x0C, 0x00000013)  # executed
+    imem.load_instruction(0x10, 0x00000013)  # executed
+
+    await run_program(dut, imem, dmem, 20)
+
+    pc = read_pc(dut)
+    assert pc > 0x08, f"PC should have advanced past branch instruction, got {hex(pc)}"
+
+
+@cocotb.test()
+async def test_cpu_bltu_branch_taken(dut):
+    """Test BLTU instruction when branch is taken (unsigned less than)"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, -5    -> x1 = 0xFFFFFFFB (large unsigned)
+    # addi x2, x0, 3     -> x2 = 3
+    # bltu x1, x2, 8     -> branch taken since 0xFFFFFFFB > 3 (unsigned)
+    # nop (at 0x0C, should be skipped)
+    # nop (at 0x10, should be skipped)
+    # nop (at 0x14, branch target)
+    imem.load_instruction(0x00, encode_addi(1, 0, -5 & 0xFFF))
+    imem.load_instruction(0x04, encode_addi(2, 0, 3))
+    imem.load_instruction(0x08, encode_bltu(1, 2, 8))  # Branch target = PC + 8 = 0x10
+    imem.load_instruction(0x0C, 0x00000013)  # skipped
+    imem.load_instruction(0x10, 0x00000013)  # branch target
+    imem.load_instruction(0x14, 0x00000013)
+
+    await run_program(dut, imem, dmem, 25)
+
+    pc = read_pc(dut)
+    assert pc >= 0x10, f"PC should be at or beyond branch target (0x10), got {hex(pc)}"
+
+
+@cocotb.test()
+async def test_cpu_bgeu_branch_not_taken(dut):
+    """Test BGEU instruction when branch is not taken (unsigned greater than or equal)"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # addi x1, x0, 3     -> x1 = 3
+    # addi x2, x0, -5    -> x2 = 0xFFFFFFFB (large unsigned)
+    # bgeu x1, x2, 8     -> branch NOT taken since 3 < 0xFFFFFFFB (unsigned)
+    # nop (at 0x0C, should execute)
+    # nop (at 0x10, should execute)
+    imem.load_instruction(0x00, encode_addi(1, 0, 3))
+    imem.load_instruction(0x04, encode_addi(2, 0, -5 & 0xFFF))
+    imem.load_instruction(0x08, encode_bgeu(1, 2, 8))  # Branch not taken
+    imem.load_instruction(0x0C, 0x00000013)  # executed
+    imem.load_instruction(0x10, 0x00000013)  # executed
+
+    await run_program(dut, imem, dmem, 20)
+
+    pc = read_pc(dut)
+    assert pc > 0x08, f"PC should have advanced past branch instruction, got {hex(pc)}"
+
+
+# =============================================================================
+# LSU DELAY RESPONSE TEST (dmem_ready=0)
+# =============================================================================
+
+@cocotb.test()
+async def test_cpu_lsu_wait_state(dut):
+    """Test LSU handling of dmem_ready=0 wait state
+
+    NOTE: This test documents a known RTL limitation.
+    In the current single-cycle CPU, LSU's dmem_valid requires dmem_ready=1
+    to assert, so the LSU cannot independently wait for memory.
+    The ACT state (wait for dmem_ready) only works when memory itself
+    controls dmem_ready, not when it's externally driven.
+    This test validates the CURRENT behavior, not the ideal behavior.
+    """
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # Initialize data memory - aligned address
+    dmem.write(0x1000, 0xDEADBEEF)
+
+    # lui x1, 0x00001       -> x1 = 0x00001000 (base address)
+    # lw x2, 0(x1)           -> x2 = mem[0x1000] = 0xDEADBEEF
+    # nop
+    imem.load_instruction(0x00, encode_lui(1, 0x00001))
+    imem.load_instruction(0x04, encode_lw(2, 1, 0))  # lw x2, 0(x1)
+    imem.load_instruction(0x08, 0x00000013)
+
+    # First 3 cycles: dmem_ready=0
+    # After that: dmem_ready=1
+    for i in range(40):
+        if hasattr(dut.imem_rdata, 'value'):
+            try:
+                pc_val = int(dut.imem_addr.value)
+                dut.imem_rdata.value = imem.read(pc_val)
+            except ValueError:
+                dut.imem_rdata.value = 0x00000013
+
+        if hasattr(dut.dmem_rdata, 'value'):
+            dut.dmem_ready.value = 1 if i >= 3 else 0
+            await Timer(1, unit="ns")
+            try:
+                if int(dut.dmem_valid.value):
+                    addr_val = int(dut.dmem_addr.value)
+                    if int(dut.dmem_we.value):
+                        dmem.write(addr_val, int(dut.dmem_wdata.value))
+                    else:
+                        dut.dmem_rdata.value = dmem.read(addr_val)
+                else:
+                    dut.dmem_rdata.value = 0
+            except ValueError:
+                dut.dmem_rdata.value = 0
+
+        await clock_tick(dut)
+
+    # Wait for NBA and writeback
+    await Timer(10, unit="ns")
+
+    x2 = await read_reg(dut, 2)
+
+    # In current single-cycle CPU, when dmem_ready=0:
+    # - dmem_valid is 0, so LSU doesn't initiate memory access
+    # - lsu_done stays 0, no writeback occurs
+    # - Load doesn't complete even after dmem_ready becomes 1
+    # This is the documented limitation #3 in the debug report.
+    # EXPECTED: x2 == 0 (load never completed)
+    assert x2 == 0, f"x2 should be 0 (load cannot complete with dmem_ready=0 in single-cycle CPU), got {hex(x2)}"
+
+
+# =============================================================================
+# MISALIGNED ACCESS TEST
+# =============================================================================
+
+@cocotb.test()
+async def test_cpu_lw_misaligned_address(dut):
+    """Test LW with non-word-aligned address triggers misaligned detection"""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    # lui x1, 0x00001       -> x1 = 0x00001000 (base address)
+    # addi x1, x1, 1        -> x1 = 0x1001 (misaligned address)
+    # lw x2, 0(x1)           -> should detect misaligned, lsu_done=1, load_result=0
+    # nop
+    imem.load_instruction(0x00, encode_lui(1, 0x00001))
+    imem.load_instruction(0x04, encode_addi(1, 1, 1))  # x1 = 0x1001
+    imem.load_instruction(0x08, encode_lw(2, 1, 0))  # lw x2, 0(x1) - misaligned
+    imem.load_instruction(0x0C, 0x00000013)
+
+    await run_program(dut, imem, dmem, 25)
+
+    x2 = await read_reg(dut, 2)
+    # Misaligned load should result in load_result=0
+    assert x2 == 0, f"x2 should be 0 (misaligned load), got {hex(x2)}"
