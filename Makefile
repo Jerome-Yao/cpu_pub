@@ -19,7 +19,10 @@ CPU_RISCV_TOP_SOURCES := \
 	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/alu.v \
 	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/branch_jump_unit.v \
 	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/lsu.v \
-	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/wb_mux.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/popcount8_unit.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fp16_classify_unit.v \
+	$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/fp16_q34_unit.v
 
 # cpu_riscv_top target (traditional)
 .PHONY: cpu_riscv_top
@@ -58,5 +61,5 @@ $(1):
 	$(MAKE) SIM=$$(SIM) TOPLEVEL=$(1) COCOTB_TEST_MODULES=test_$(1) VERILOG_SOURCES=$(PWD)/cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/$(1).v RESULTS_FILE=results.xml
 endef
 
-MODULES := alu controller decode_unit fetch_unit imm_gen regfile branch_jump_unit wb_mux lsu
+MODULES := alu controller decode_unit fetch_unit imm_gen regfile branch_jump_unit wb_mux lsu popcount8_unit fp16_classify_unit fp16_q34_unit hazard_detect_unit forwarding_unit pipeline_ctrl_unit debug_ctrl debug_snapshot
 $(foreach mod,$(MODULES),$(eval $(call MODULE_TEMPLATE,$(mod))))

@@ -25,6 +25,7 @@ sim_build/
 
 # Local Python virtual environment
 .venv/
+.uv-cache/
 
 # Ignore the "runs" directory, but force the submission of the ".bit" and ".dcp" files under "runs/impl_1".
 *.runs/*
