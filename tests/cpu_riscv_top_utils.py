@@ -243,20 +243,23 @@ def encode_lhu(instr_rd: int, instr_rs1: int, imm: int) -> int:
 
 def encode_sb(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SB instruction: sb rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (0 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_sh(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SH instruction: sh rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (1 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_sw(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SW instruction: sw rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (2 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
@@ -326,6 +329,8 @@ async def run_program(dut, imem: IMEMModel, dmem: DMEMModel, num_cycles: int, sy
             try:
                 if int(dut.dmem_valid.value):
                     addr_val = int(dut.dmem_addr.value)
+                    dut.dmem_rdata.value = dmem.read(addr_val)
+                    await Timer(1, unit="ns")
                     if int(dut.dmem_we.value):
                         dmem.write(addr_val, int(dut.dmem_wdata.value))
                     else:

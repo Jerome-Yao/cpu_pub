@@ -244,20 +244,23 @@ def encode_lhu(instr_rd: int, instr_rs1: int, imm: int) -> int:
 
 def encode_sb(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SB instruction: sb rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (0 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_sh(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SH instruction: sh rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (1 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_sw(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """SW instruction: sw rs2, imm(rs1)"""
-    return ((imm & 0xFE0) << 25) | ((instr_rs2 & 0x1F) << 20) | \
-           ((instr_rs1 & 0x1F) << 15) | ((imm & 0x1F) << 7) | 0x23
+    imm12 = imm & 0xFFF
+    return (((imm12 >> 5) & 0x7F) << 25) | ((instr_rs2 & 0x1F) << 20) | \
+           ((instr_rs1 & 0x1F) << 15) | (2 << 12) | ((imm12 & 0x1F) << 7) | 0x23
 
 
 def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
@@ -327,6 +330,8 @@ async def run_program(dut, imem: IMEMModel, dmem: DMEMModel, num_cycles: int, sy
             try:
                 if int(dut.dmem_valid.value):
                     addr_val = int(dut.dmem_addr.value)
+                    dut.dmem_rdata.value = dmem.read(addr_val)
+                    await Timer(1, unit="ns")
                     if int(dut.dmem_we.value):
                         dmem.write(addr_val, int(dut.dmem_wdata.value))
                     else:
@@ -1369,3 +1374,55 @@ async def test_cpu_lw_misaligned_address(dut):
     x2 = await read_reg(dut, 2)
     # Misaligned load should result in load_result=0
     assert x2 == 0, f"x2 should be 0 (misaligned load), got {hex(x2)}"
+
+
+@cocotb.test()
+async def test_cpu_subword_loads(dut):
+    """Test LB/LH/LBU/LHU through the integrated single-cycle top path."""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+    dmem.write(0x1000, 0x80FF1234)
+
+    imem.load_instruction(0x00, encode_lui(1, 0x00001))
+    imem.load_instruction(0x04, encode_lb(2, 1, 0))
+    imem.load_instruction(0x08, encode_lh(3, 1, 0))
+    imem.load_instruction(0x0C, encode_lbu(4, 1, 2))
+    imem.load_instruction(0x10, encode_lhu(5, 1, 2))
+    imem.load_instruction(0x14, encode_lb(6, 1, 3))
+    imem.load_instruction(0x18, 0x00000013)
+
+    await run_program(dut, imem, dmem, 20)
+
+    assert await read_reg(dut, 1) == 0x1000
+    assert await read_reg(dut, 2) == 0x34
+    assert await read_reg(dut, 3) == 0x1234
+    assert await read_reg(dut, 4) == 0xFF
+    assert await read_reg(dut, 5) == 0x80FF
+    assert await read_reg(dut, 6) == 0xFFFFFF80
+
+
+@cocotb.test()
+async def test_cpu_subword_stores(dut):
+    """Test SB/SH integration through the single-cycle top path."""
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+    dmem.write(0x1000, 0x11223344)
+
+    imem.load_instruction(0x00, encode_lui(1, 0x00001))
+    imem.load_instruction(0x04, encode_addi(2, 0, -86 & 0xFFF))
+    imem.load_instruction(0x08, encode_addi(3, 0, 0x555))
+    imem.load_instruction(0x0C, encode_sb(1, 2, 1))
+    imem.load_instruction(0x10, encode_sh(1, 3, 2))
+    imem.load_instruction(0x14, encode_lbu(4, 1, 1))
+    imem.load_instruction(0x18, encode_lhu(5, 1, 2))
+    imem.load_instruction(0x1C, 0x00000013)
+
+    await run_program(dut, imem, dmem, 24)
+
+    assert dmem.read(0x1000) == 0x0555AA44
+    assert await read_reg(dut, 4) == 0xAA
+    assert await read_reg(dut, 5) == 0x0555

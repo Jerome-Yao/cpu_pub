@@ -7,6 +7,15 @@ from cocotb.triggers import Timer, RisingEdge
 
 async def reset_dut(dut, cycles=5):
     """Reset the LSU"""
+    dut.lsu_valid.value = 0
+    dut.is_load.value = 0
+    dut.is_store.value = 0
+    dut.funct3.value = 0b010
+    dut.addr_base.value = 0
+    dut.addr_offs.value = 0
+    dut.store_data.value = 0
+    dut.dmem_rdata.value = 0
+    dut.dmem_ready.value = 0
     dut.rst_n.value = 0
     for _ in range(cycles):
         dut.clk.value = 0

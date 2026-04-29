@@ -2,7 +2,8 @@
 // pipeline_core.v
 // Phase 4 baseline 5-stage RV32I pipeline with forwarding, load-use hazard stall,
 // redirect flush, and debug halt/step control.
-// Scope intentionally excludes accelerators and snapshot buses.
+// Accelerator execution is not implemented yet; Phase A only plumbs accelerator
+// metadata into ID/EX for later phases.
 
 module pipeline_core (
     input  wire        clk,
@@ -93,7 +94,7 @@ module pipeline_core (
     wire        src2_is_imm_id;
     wire        ctrl_valid_id;
     wire        acc_valid_id;
-    wire [3:0]  acc_op_unused_id;
+    wire [3:0]  acc_op_id;
     wire [31:0] rs1_val_id;
     wire [31:0] rs2_val_id;
     wire        is_branch_id;
@@ -111,7 +112,8 @@ module pipeline_core (
     assign is_store_id  = dec_valid_id && (opcode_id == 7'b0100011);
     assign is_auipc_id  = dec_valid_id && (opcode_id == 7'b0010111);
 
-    assign wb_sel_id = is_load_id ? 3'b001 :
+    assign wb_sel_id = acc_valid_id ? 3'b011 :
+                       is_load_id ? 3'b001 :
                        (is_jal_id || is_jalr_id) ? 3'b010 :
                        3'b000;
 
@@ -135,7 +137,7 @@ module pipeline_core (
         .src2_is_imm  (src2_is_imm_id),
         .ctrl_valid   (ctrl_valid_id),
         .acc_valid    (acc_valid_id),
-        .acc_op       (acc_op_unused_id)
+        .acc_op       (acc_op_id)
     );
 
     imm_gen u_imm (
@@ -156,6 +158,7 @@ module pipeline_core (
     reg [31:0] memwb_alu_res;
     reg [31:0] memwb_load_result;
     reg [31:0] memwb_link_pc;
+    reg [31:0] memwb_acc_result;
 
     wire [31:0] wb_data;
     wire        wb_valid;
@@ -184,7 +187,7 @@ module pipeline_core (
         .alu_res  (memwb_alu_res),
         .lsu_res  (memwb_load_result),
         .link_res (memwb_link_pc),
-        .acc_res  (32'h0000_0000),
+        .acc_res  (memwb_acc_result),
         .wb_data  (wb_data),
         .wb_valid (wb_valid)
     );
@@ -203,6 +206,8 @@ module pipeline_core (
     reg [31:0] idex_rs2_val;
     reg [31:0] idex_imm_out;
     reg [3:0]  idex_alu_op;
+    reg        idex_acc_valid;
+    reg [3:0]  idex_acc_op;
     reg        idex_reg_write_en;
     reg        idex_src2_is_imm;
     reg        idex_is_branch;
@@ -262,12 +267,26 @@ module pipeline_core (
     wire [31:0] alu_src2_ex;
     wire [31:0] alu_res_ex;
     wire        alu_valid_ex;
+    wire        acc_done_ex;
+    wire [31:0] acc_result_ex;
+    wire        acc_err_ex;
+    wire [31:0] popcount_result_ex;
+    wire        popcount_done_ex;
+    wire        popcount_err_ex;
+    wire [31:0] fp16_classify_result_ex;
+    wire        fp16_classify_done_ex;
+    wire        fp16_classify_err_ex;
+    wire [31:0] fp16_q34_result_ex;
+    wire        fp16_q34_done_ex;
+    wire        fp16_q34_err_ex;
     wire        branch_taken_ex;
     wire [31:0] link_pc_ex;
     wire [31:0] if_instr_now;
 
     assign exmem_fwd_regwrite = exmem_valid && exmem_reg_write_en && !exmem_is_load;
-    assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc : exmem_alu_res;
+    assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc :
+                                (exmem_wb_sel == 3'b011) ? exmem_acc_result :
+                                exmem_alu_res;
     assign memwb_forward_data = wb_data;
     assign if_instr_now = imem_rdata;
 
@@ -329,6 +348,42 @@ module pipeline_core (
         .link_pc        (link_pc_ex)
     );
 
+    popcount8_unit u_popcount8 (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (popcount_done_ex),
+        .acc_result (popcount_result_ex),
+        .acc_err    (popcount_err_ex)
+    );
+
+    fp16_classify_unit u_fp16_classify (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_classify_done_ex),
+        .acc_result (fp16_classify_result_ex),
+        .acc_err    (fp16_classify_err_ex)
+    );
+
+    fp16_q34_unit u_fp16_q34 (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_q34_done_ex),
+        .acc_result (fp16_q34_result_ex),
+        .acc_err    (fp16_q34_err_ex)
+    );
+
+    assign acc_done_ex = popcount_done_ex || fp16_classify_done_ex || fp16_q34_done_ex;
+    assign acc_result_ex = popcount_done_ex ? popcount_result_ex :
+                           fp16_classify_done_ex ? fp16_classify_result_ex :
+                           fp16_q34_result_ex;
+    assign acc_err_ex = popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
+
     // ============================================================
     // EX/MEM PIPELINE REGISTER
     // ============================================================
@@ -339,8 +394,10 @@ module pipeline_core (
     reg        exmem_reg_write_en;
     reg [2:0]  exmem_wb_sel;
     reg [31:0] exmem_alu_res;
+    reg [31:0] exmem_acc_result;
     reg [31:0] exmem_store_data;
     reg [31:0] exmem_link_pc;
+    reg [2:0]  exmem_funct3;
     reg        exmem_is_load;
     reg        exmem_is_store;
 
@@ -357,6 +414,7 @@ module pipeline_core (
         .lsu_valid   (exmem_valid && (exmem_is_load || exmem_is_store)),
         .is_load     (exmem_is_load),
         .is_store    (exmem_is_store),
+        .funct3      (exmem_funct3),
         .addr_base   (exmem_alu_res),
         .addr_offs   (32'h0000_0000),
         .store_data  (exmem_store_data),
@@ -391,6 +449,8 @@ module pipeline_core (
             idex_rs2_val <= 32'h0000_0000;
             idex_imm_out <= 32'h0000_0000;
             idex_alu_op <= 4'b0000;
+            idex_acc_valid <= 1'b0;
+            idex_acc_op <= 4'b0000;
             idex_reg_write_en <= 1'b0;
             idex_src2_is_imm <= 1'b0;
             idex_is_branch <= 1'b0;
@@ -408,8 +468,10 @@ module pipeline_core (
             exmem_reg_write_en <= 1'b0;
             exmem_wb_sel <= 3'b000;
             exmem_alu_res <= 32'h0000_0000;
+            exmem_acc_result <= 32'h0000_0000;
             exmem_store_data <= 32'h0000_0000;
             exmem_link_pc <= 32'h0000_0000;
+            exmem_funct3 <= 3'b000;
             exmem_is_load <= 1'b0;
             exmem_is_store <= 1'b0;
 
@@ -422,6 +484,7 @@ module pipeline_core (
             memwb_alu_res <= 32'h0000_0000;
             memwb_load_result <= 32'h0000_0000;
             memwb_link_pc <= 32'h0000_0000;
+            memwb_acc_result <= 32'h0000_0000;
         end else if (!pipe_run_en) begin
             ifid_valid <= ifid_valid;
             ifid_pc <= ifid_pc;
@@ -438,6 +501,8 @@ module pipeline_core (
             idex_rs2_val <= idex_rs2_val;
             idex_imm_out <= idex_imm_out;
             idex_alu_op <= idex_alu_op;
+            idex_acc_valid <= idex_acc_valid;
+            idex_acc_op <= idex_acc_op;
             idex_reg_write_en <= idex_reg_write_en;
             idex_src2_is_imm <= idex_src2_is_imm;
             idex_is_branch <= idex_is_branch;
@@ -455,8 +520,10 @@ module pipeline_core (
             exmem_reg_write_en <= exmem_reg_write_en;
             exmem_wb_sel <= exmem_wb_sel;
             exmem_alu_res <= exmem_alu_res;
+            exmem_acc_result <= exmem_acc_result;
             exmem_store_data <= exmem_store_data;
             exmem_link_pc <= exmem_link_pc;
+            exmem_funct3 <= exmem_funct3;
             exmem_is_load <= exmem_is_load;
             exmem_is_store <= exmem_is_store;
 
@@ -469,6 +536,7 @@ module pipeline_core (
             memwb_alu_res <= memwb_alu_res;
             memwb_load_result <= memwb_load_result;
             memwb_link_pc <= memwb_link_pc;
+            memwb_acc_result <= memwb_acc_result;
         end else begin
             // IF/ID update
             if (ctrl_flush_ifid) begin
@@ -494,6 +562,8 @@ module pipeline_core (
                 idex_rs2_val <= 32'h0000_0000;
                 idex_imm_out <= 32'h0000_0000;
                 idex_alu_op <= 4'b0000;
+                idex_acc_valid <= 1'b0;
+                idex_acc_op <= 4'b0000;
                 idex_reg_write_en <= 1'b0;
                 idex_src2_is_imm <= 1'b0;
                 idex_is_branch <= 1'b0;
@@ -504,7 +574,7 @@ module pipeline_core (
                 idex_is_auipc <= 1'b0;
                 idex_wb_sel <= 3'b000;
             end else if (!ctrl_stall_id) begin
-                idex_valid <= ifid_valid && dec_valid_id && ctrl_valid_id && !acc_valid_id;
+                idex_valid <= ifid_valid && dec_valid_id && (ctrl_valid_id || acc_valid_id);
                 idex_pc <= ifid_pc;
                 idex_instr <= ifid_instr;
                 idex_rs1_idx <= rs1_idx_id;
@@ -515,6 +585,8 @@ module pipeline_core (
                 idex_rs2_val <= rs2_val_id;
                 idex_imm_out <= imm_out_id;
                 idex_alu_op <= alu_op_id;
+                idex_acc_valid <= acc_valid_id;
+                idex_acc_op <= acc_op_id;
                 idex_reg_write_en <= reg_write_en_id;
                 idex_src2_is_imm <= src2_is_imm_id;
                 idex_is_branch <= is_branch_id;
@@ -534,8 +606,10 @@ module pipeline_core (
             exmem_reg_write_en <= idex_reg_write_en;
             exmem_wb_sel <= idex_wb_sel;
             exmem_alu_res <= alu_res_ex;
+            exmem_acc_result <= acc_result_ex;
             exmem_store_data <= ex_rs2_val_fwd;
             exmem_link_pc <= link_pc_ex;
+            exmem_funct3 <= idex_funct3;
             exmem_is_load <= idex_is_load;
             exmem_is_store <= idex_is_store;
 
@@ -549,6 +623,7 @@ module pipeline_core (
             memwb_alu_res <= exmem_alu_res;
             memwb_load_result <= load_result_mem;
             memwb_link_pc <= exmem_link_pc;
+            memwb_acc_result <= exmem_acc_result;
         end
     end
 

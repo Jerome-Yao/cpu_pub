@@ -279,6 +279,7 @@ module single_cycle_core (
         .lsu_valid   (lsu_valid),
         .is_load     (is_load),
         .is_store    (is_store),
+        .funct3      (funct3),
         .addr_base   (rs1_val),
         .addr_offs   (imm_out),
         .store_data  (rs2_val),

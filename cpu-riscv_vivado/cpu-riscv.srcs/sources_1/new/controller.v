@@ -244,7 +244,31 @@ module controller(
             // I-type load (LW, LB, LH, LBU, LHU)
             7'b0000011: begin
                 case (instr[14:12])
+                    3'b000: begin  // lb
+                        alu_op = 4'b0011;  // base + offset
+                        reg_write_en = 1'b1;
+                        src2_is_imm = 1'b1;
+                        ctrl_valid = 1'b1;
+                    end
+                    3'b001: begin  // lh
+                        alu_op = 4'b0011;  // base + offset
+                        reg_write_en = 1'b1;
+                        src2_is_imm = 1'b1;
+                        ctrl_valid = 1'b1;
+                    end
                     3'b010: begin  // lw
+                        alu_op = 4'b0011;  // base + offset
+                        reg_write_en = 1'b1;
+                        src2_is_imm = 1'b1;
+                        ctrl_valid = 1'b1;
+                    end
+                    3'b100: begin  // lbu
+                        alu_op = 4'b0011;  // base + offset
+                        reg_write_en = 1'b1;
+                        src2_is_imm = 1'b1;
+                        ctrl_valid = 1'b1;
+                    end
+                    3'b101: begin  // lhu
                         alu_op = 4'b0011;  // base + offset
                         reg_write_en = 1'b1;
                         src2_is_imm = 1'b1;
