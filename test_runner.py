@@ -91,6 +91,10 @@ UNIT_TESTS = {
         "hdl_toplevel": "wb_mux",
         "sources": [RTL_PATH / "wb_mux.v"],
     },
+    "test_fib_unit": {
+        "hdl_toplevel": "fib_unit",
+        "sources": [RTL_PATH / "fib_unit.v"],
+    },
 }
 
 # Combined - all tests

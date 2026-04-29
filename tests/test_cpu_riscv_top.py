@@ -64,32 +64,38 @@ def encode_jalr(instr_rd: int, instr_rs1: int, imm: int) -> int:
            ((instr_rd & 0x1F) << 7) | 0x67
 
 
+def _encode_btype(rs1: int, rs2: int, offset: int, funct3: int) -> int:
+    """Standard RISC-V B-type encoding (BEQ/BNE/BLT/BGE/BLTU/BGEU).
+
+    B-type layout: imm[12|10:5] rs2 rs1 funct3 imm[4:1|11] opcode
+    """
+    b_imm_12 = (offset >> 12) & 1
+    b_imm_11 = (offset >> 11) & 1
+    b_imm_10_5 = (offset >> 5) & 0x3F
+    b_imm_4_1 = (offset >> 1) & 0xF
+    return (b_imm_12 << 31) | (b_imm_10_5 << 25) | \
+           ((rs2 & 0x1F) << 20) | ((rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | (b_imm_4_1 << 8) | (b_imm_11 << 7) | 0x63
+
+
 def encode_beq(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BEQ instruction: beq rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (0 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BEQ instruction: beq rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 0)
 
 
 def encode_bne(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BNE instruction: bne rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (1 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BNE instruction: bne rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 1)
 
 
 def encode_blt(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BLT instruction: blt rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (4 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BLT instruction: blt rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 4)
 
 
 def encode_bge(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BGE instruction: bge rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (5 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BGE instruction: bge rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 5)
 
 
 def encode_addi(instr_rd: int, instr_rs1: int, imm: int) -> int:
@@ -255,17 +261,13 @@ def encode_sw(instr_rs1: int, instr_rs2: int, imm: int) -> int:
 
 
 def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BLTU instruction: bltu rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (6 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BLTU instruction: bltu rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 6)
 
 
 def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BGEU instruction: bgeu rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (7 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BGEU instruction: bgeu rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 7)
 
 
 async def reset_dut(dut, cycles: int = 5):

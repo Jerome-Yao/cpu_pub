@@ -63,32 +63,38 @@ def encode_jalr(instr_rd: int, instr_rs1: int, imm: int) -> int:
            ((instr_rd & 0x1F) << 7) | 0x67
 
 
+def _encode_btype(rs1: int, rs2: int, offset: int, funct3: int) -> int:
+    """Standard RISC-V B-type encoding (BEQ/BNE/BLT/BGE/BLTU/BGEU).
+
+    B-type layout: imm[12|10:5] rs2 rs1 funct3 imm[4:1|11] opcode
+    """
+    b_imm_12 = (offset >> 12) & 1
+    b_imm_11 = (offset >> 11) & 1
+    b_imm_10_5 = (offset >> 5) & 0x3F
+    b_imm_4_1 = (offset >> 1) & 0xF
+    return (b_imm_12 << 31) | (b_imm_10_5 << 25) | \
+           ((rs2 & 0x1F) << 20) | ((rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | (b_imm_4_1 << 8) | (b_imm_11 << 7) | 0x63
+
+
 def encode_beq(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BEQ instruction: beq rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (0 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BEQ instruction: beq rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 0)
 
 
 def encode_bne(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BNE instruction: bne rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (1 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BNE instruction: bne rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 1)
 
 
 def encode_blt(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BLT instruction: blt rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (4 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BLT instruction: blt rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 4)
 
 
 def encode_bge(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BGE instruction: bge rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (5 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BGE instruction: bge rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 5)
 
 
 def encode_addi(instr_rd: int, instr_rs1: int, imm: int) -> int:
@@ -254,17 +260,13 @@ def encode_sw(instr_rs1: int, instr_rs2: int, imm: int) -> int:
 
 
 def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BLTU instruction: bltu rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (6 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BLTU instruction: bltu rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 6)
 
 
 def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
-    """BGEU instruction: bgeu rs1, rs2, imm"""
-    return (((imm >> 11) & 1) << 31) | (((imm >> 1) & 0xF) << 25) | \
-           ((instr_rs2 & 0x1F) << 20) | (7 << 12) | \
-           ((instr_rs1 & 0x1F) << 15) | ((instr_rs2 & 0x1F) << 7) | 0x63
+    """BGEU instruction: bgeu rs1, rs2, offset"""
+    return _encode_btype(instr_rs1, instr_rs2, imm, 7)
 
 
 async def reset_dut(dut, cycles: int = 5):
@@ -378,3 +380,62 @@ async def verify_registers(dut, expected: dict):
         reg_name = f'x{reg_idx}'
         assert actual_val == expected_val, \
             f"{reg_name} mismatch: expected {expected_val}, got {actual_val}"
+
+
+async def run_until_deadloop(dut, imem: IMEMModel, dmem: DMEMModel,
+                              max_cycles: int = 1000, stable_cycles: int = 3) -> bool:
+    """Run CPU until PC remains unchanged for consecutive cycles (dead loop detected).
+
+    A dead loop is defined as the PC holding the same value for `stable_cycles`
+    consecutive cycles. This is the program termination signal — the test program
+    should end with a self-jump (e.g. ``jal x0, 0``) when computation is complete.
+
+    Args:
+        dut: The DUT object (cpu_riscv_top instance)
+        imem: Instruction memory model
+        dmem: Data memory model
+        max_cycles: Maximum cycles to run before giving up (safety timeout)
+        stable_cycles: Number of consecutive identical PC values to treat as dead loop
+
+    Returns:
+        True if dead loop detected, False if max_cycles exceeded (timeout)
+    """
+    prev_pc = -1
+    same_count = 0
+
+    for __ in range(max_cycles):
+        if hasattr(dut.imem_rdata, 'value'):
+            try:
+                pc_val = int(dut.imem_addr.value)
+                dut.imem_rdata.value = imem.read(pc_val)
+            except ValueError:
+                dut.imem_rdata.value = 0x00000013
+
+        if hasattr(dut.dmem_rdata, 'value'):
+            dut.dmem_ready.value = 1
+            await Timer(1, unit="ns")
+            try:
+                if int(dut.dmem_valid.value):
+                    addr_val = int(dut.dmem_addr.value)
+                    if int(dut.dmem_we.value):
+                        dmem.write(addr_val, int(dut.dmem_wdata.value))
+                    else:
+                        dut.dmem_rdata.value = dmem.read(addr_val)
+                else:
+                    dut.dmem_rdata.value = 0
+            except ValueError:
+                dut.dmem_rdata.value = 0
+
+        await clock_tick(dut)
+
+        pc_val = read_pc(dut)
+        if pc_val == prev_pc:
+            same_count += 1
+            if same_count >= stable_cycles:
+                await Timer(1, unit="ns")
+                return True
+        else:
+            same_count = 0
+        prev_pc = pc_val
+
+    return False

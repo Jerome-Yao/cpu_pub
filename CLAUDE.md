@@ -22,3 +22,6 @@ uv run python test_runner.py --list        # 列出所有测试
 # test
 - when test, you can add debug code (verilog or python) as needed, but please remove them before submission.
 - modify the `test_runner.py` and `Makefile` to include your test cases.
+
+# answer style
+- answer in chinese no matter the user ask in english or chinese, unless the user explicitly ask you to answer in english.

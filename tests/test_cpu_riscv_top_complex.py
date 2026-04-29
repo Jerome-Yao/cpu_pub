@@ -16,8 +16,8 @@ from cpu_riscv_top_utils import (
     encode_slli, encode_srli, encode_srai,
     encode_lw, encode_lb, encode_lh, encode_lbu, encode_lhu,
     encode_sb, encode_sh, encode_sw,
-    reset_dut, clock_tick, run_program, read_reg, read_pc,
-    dump_cpu_state, verify_registers
+    reset_dut, clock_tick, run_program, run_until_deadloop,
+    read_reg, read_pc, dump_cpu_state, verify_registers
 )
 
 
@@ -577,3 +577,87 @@ async def test_cpu_state_dump(dut):
     assert state['registers']['x3'] == 123, f"x3 should be 123, got {state['registers']['x3']}"
     assert state['registers']['x4'] == 255, f"x4 should be 255, got {state['registers']['x4']}"
     assert state['registers']['x0'] == 0, f"x0 should always be 0, got {state['registers']['x0']}"
+
+
+# =============================================================================
+# FIBONACCI PROGRAM (RISC-V machine code)
+# =============================================================================
+# Assembly:
+#   0x000: addi x5, x0, 0x100    # x5 = DMEM base address
+#   0x004: lw   x10, 0(x5)       # x10 = n (from DMEM[0x100])
+#   0x008: addi x6, x0, 0        # x6 = a = 0
+#   0x00C: addi x7, x0, 1        # x7 = b = 1
+#   0x010: addi x8, x0, 0        # x8 = i = 0
+#   0x014: beq  x8, x10, +24     # if i == n → done (0x02C)  [funct3=0]
+#   0x018: add  x9, x6, x7       # tmp = a + b
+#   0x01C: addi x6, x7, 0        # a = b
+#   0x020: addi x7, x9, 0        # b = tmp
+#   0x024: addi x8, x8, 1        # i++
+#   0x028: jal  x0, -20          # → loop (0x014)
+#   0x02C: addi x10, x6, 0       # x10 = a (result)
+#   0x030: jal  x0, 0            # dead loop (PC frozen)
+#
+# DMEM layout: [0x100] = n (set by test before running)
+
+FIB_PROGRAM = [
+    (0x000, encode_addi(5, 0, 0x100)),
+    (0x004, encode_lw(10, 5, 0)),
+    (0x008, encode_addi(6, 0, 0)),
+    (0x00C, encode_addi(7, 0, 1)),
+    (0x010, encode_addi(8, 0, 0)),
+    (0x014, encode_beq(8, 10, 24)),   # beq x8, x10, +24
+    (0x018, encode_add(9, 6, 7)),
+    (0x01C, encode_addi(6, 7, 0)),
+    (0x020, encode_addi(7, 9, 0)),
+    (0x024, encode_addi(8, 8, 1)),
+    (0x028, encode_jal(0, -20)),
+    (0x02C, encode_addi(10, 6, 0)),
+    (0x030, encode_jal(0, 0)),
+]
+
+
+# =============================================================================
+# FIBONACCI CPU TEST
+# =============================================================================
+
+# Known Fibonacci values for verification
+_FIB_EXPECTED = {
+    0: 0,
+    1: 1,
+    2: 1,
+    3: 2,
+    4: 3,
+    5: 5,
+    6: 8,
+    7: 13,
+    8: 21,
+    9: 34,
+    10: 55,
+    20: 6765,
+    47: 2971215073,  # max before overflow
+}
+
+
+@cocotb.test()
+async def test_cpu_fibonacci(dut):
+    """Fibonacci program running on CPU: computes fib(n) for various n via dead-loop termination."""
+
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    load_program(imem, FIB_PROGRAM)
+
+    for n, expected in _FIB_EXPECTED.items():
+        dmem.memory.clear()
+        dmem.write(0x100, n)
+
+        finished = await run_until_deadloop(dut, imem, dmem, max_cycles=2000)
+        assert finished, f"fib({n}): program did not reach dead loop within 2000 cycles"
+
+        result = await read_reg(dut, 10)
+        assert result == expected, f"fib({n}): expected {expected}, got {result}"
+
+        await reset_dut(dut)
+        load_program(imem, FIB_PROGRAM)
