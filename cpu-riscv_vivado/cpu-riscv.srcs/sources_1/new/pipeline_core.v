@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 // pipeline_core.v
-// Phase 4 baseline 5-stage RV32I pipeline with forwarding, load-use hazard stall,
-// redirect flush, and debug halt/step control.
-// Accelerator execution is not implemented yet; Phase A only plumbs accelerator
-// metadata into ID/EX for later phases.
+// 5-stage RV32I pipeline with forwarding, load-use hazard stall,
+// redirect flush, debug halt/step control, and accelerator support.
+// popcount8/fp16 accelerators complete in a single EX cycle.
+// fib uses a multicycle EX hold policy that freezes the front-end until done.
 
 module pipeline_core (
     input  wire        clk,
@@ -49,9 +49,12 @@ module pipeline_core (
     wire        ctrl_stall_if;
     wire        ctrl_stall_id;
     wire        ctrl_bubble_ex;
+    wire        ctrl_hold_ex;
     wire        ctrl_flush_ifid;
     wire        ctrl_flush_idex;
     wire        pipe_run_en;
+    wire        fib_busy_ex;
+    wire        acc_stall_ex;
 
     assign imem_valid = 1'b1;
     assign dbg_pc = pc_if;
@@ -242,12 +245,14 @@ module pipeline_core (
         .hazard_stall_if (hazard_stall_if),
         .hazard_stall_id (hazard_stall_id),
         .hazard_bubble_ex(hazard_bubble_ex),
+        .acc_stall_ex    (acc_stall_ex),
         .redirect_valid  (redirect_valid_ex),
         .debug_halt      (debug_halt),
         .debug_step      (debug_step),
         .stall_if        (ctrl_stall_if),
         .stall_id        (ctrl_stall_id),
         .bubble_ex       (ctrl_bubble_ex),
+        .hold_ex         (ctrl_hold_ex),
         .flush_ifid      (ctrl_flush_ifid),
         .flush_idex      (ctrl_flush_idex),
         .pipe_run_en     (pipe_run_en)
@@ -267,6 +272,9 @@ module pipeline_core (
     wire [31:0] alu_src2_ex;
     wire [31:0] alu_res_ex;
     wire        alu_valid_ex;
+    wire [31:0] fib_result_ex;
+    wire        fib_done_ex;
+    wire        fib_err_ex;
     wire        acc_done_ex;
     wire [31:0] acc_result_ex;
     wire        acc_err_ex;
@@ -320,7 +328,9 @@ module pipeline_core (
             (idex_funct3 == 3'b000 && ex_rs1_val_fwd == ex_rs2_val_fwd) ||
             (idex_funct3 == 3'b001 && ex_rs1_val_fwd != ex_rs2_val_fwd) ||
             (idex_funct3 == 3'b100 && $signed(ex_rs1_val_fwd) < $signed(ex_rs2_val_fwd)) ||
-            (idex_funct3 == 3'b101 && $signed(ex_rs1_val_fwd) >= $signed(ex_rs2_val_fwd))
+            (idex_funct3 == 3'b101 && $signed(ex_rs1_val_fwd) >= $signed(ex_rs2_val_fwd)) ||
+            (idex_funct3 == 3'b110 && ex_rs1_val_fwd < ex_rs2_val_fwd) ||
+            (idex_funct3 == 3'b111 && ex_rs1_val_fwd >= ex_rs2_val_fwd)
         );
 
     alu u_alu (
@@ -378,11 +388,28 @@ module pipeline_core (
         .acc_err    (fp16_q34_err_ex)
     );
 
-    assign acc_done_ex = popcount_done_ex || fp16_classify_done_ex || fp16_q34_done_ex;
-    assign acc_result_ex = popcount_done_ex ? popcount_result_ex :
+    fib_unit u_fib (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .run_en     (pipe_run_en || debug_step),
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fib_done_ex),
+        .acc_result (fib_result_ex),
+        .acc_err    (fib_err_ex)
+    );
+
+    assign fib_busy_ex = idex_valid && idex_acc_valid && (idex_acc_op == 4'b0001) && !fib_done_ex;
+    assign acc_stall_ex = fib_busy_ex;
+
+    assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex || fp16_q34_done_ex;
+    assign acc_result_ex = fib_done_ex ? fib_result_ex :
+                           popcount_done_ex ? popcount_result_ex :
                            fp16_classify_done_ex ? fp16_classify_result_ex :
                            fp16_q34_result_ex;
-    assign acc_err_ex = popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
+    assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
 
     // ============================================================
     // EX/MEM PIPELINE REGISTER
@@ -485,7 +512,7 @@ module pipeline_core (
             memwb_load_result <= 32'h0000_0000;
             memwb_link_pc <= 32'h0000_0000;
             memwb_acc_result <= 32'h0000_0000;
-        end else if (!pipe_run_en) begin
+        end else if (!pipe_run_en || ctrl_hold_ex) begin
             ifid_valid <= ifid_valid;
             ifid_pc <= ifid_pc;
             ifid_instr <= ifid_instr;
@@ -634,14 +661,14 @@ module pipeline_core (
         memwb_instr, exmem_instr, idex_instr, ifid_instr, if_instr_now
     };
     assign hazard_flags = {
+        fib_busy_ex,
         debug_halt,
-        (fwd_b_sel != 2'b00),
-        (fwd_a_sel != 2'b00),
         ctrl_flush_idex,
         ctrl_flush_ifid,
         ctrl_bubble_ex,
         ctrl_stall_id,
-        ctrl_stall_if
+        ctrl_stall_if,
+        ((fwd_a_sel != 2'b00) || (fwd_b_sel != 2'b00))
     };
 
 endmodule

@@ -13,6 +13,7 @@ from cpu_riscv_top_utils import (
 
 NOP = 0x00000013
 CUSTOM0_OPCODE = 0x0B
+FIB_OP = 0b0001
 POP8_OP = 0b0010
 FP16_CLASSIFY_OP = 0b0011
 FP16_Q34_OP = 0b0100
@@ -111,3 +112,27 @@ async def test_pipeline_fp16_q34_writeback_and_consume(dut):
 
     assert await read_reg(dut, 2) == 0x30
     assert await read_reg(dut, 3) == 0x28
+
+
+@cocotb.test()
+async def test_pipeline_fib_writeback_and_consume(dut):
+    """Pipeline accelerator path should stall in EX until fib completes, then write back and feed a dependent op."""
+    await reset_pipeline_core(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    program = [
+        (0x00, encode_addi(1, 0, 10)),
+        (0x04, encode_acc(2, 1, 0, FIB_OP)),
+        (0x08, encode_addi(3, 2, 1)),
+        (0x0C, NOP),
+        (0x10, NOP),
+        (0x14, NOP),
+    ]
+    load_program(imem, program)
+
+    await run_program(dut, imem, dmem, 40)
+
+    assert await read_reg(dut, 2) == 55
+    assert await read_reg(dut, 3) == 56

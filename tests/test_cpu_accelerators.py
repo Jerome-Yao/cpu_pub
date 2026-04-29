@@ -13,6 +13,7 @@ from cpu_riscv_top_utils import (
 
 
 CUSTOM0_OPCODE = 0x0B
+FIB_OP = 0b0001
 POP8_OP = 0b0010
 FP16_CLASSIFY_OP = 0b0011
 FP16_Q34_OP = 0b0100
@@ -26,6 +27,25 @@ def encode_acc(instr_rd: int, instr_rs1: int, instr_rs2: int, acc_op: int) -> in
         | ((instr_rd & 0x1F) << 7)
         | CUSTOM0_OPCODE
     )
+
+
+@cocotb.test()
+async def test_cpu_fib_writeback(dut):
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    imem.load_instruction(0x0000, encode_addi(1, 0, 10))
+    imem.load_instruction(0x0004, encode_acc(2, 1, 0, FIB_OP))
+    imem.load_instruction(0x0008, encode_addi(3, 2, 1))
+    imem.load_instruction(0x000C, encode_addi(0, 0, 0))
+
+    await reset_dut(dut)
+    await run_program(dut, imem, dmem, num_cycles=20)
+
+    result_x2 = await read_reg(dut, 2)
+    result_x3 = await read_reg(dut, 3)
+    assert result_x2 == 55, f"expected x2=55 after fib(10), got {result_x2}"
+    assert result_x3 == 56, f"expected x3=56 after addi from fib result, got {result_x3}"
 
 
 @cocotb.test()

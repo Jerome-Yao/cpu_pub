@@ -7,6 +7,7 @@
 module fib_unit (
     input wire        clk,
     input wire        rst_n,
+    input wire        run_en,
     input wire        acc_valid,
     input wire [3:0]  acc_op,
     input wire [31:0] acc_src1,
@@ -43,7 +44,7 @@ module fib_unit (
             acc_done  <= 1'b0;
             acc_result <= 32'd0;
             acc_err   <= 1'b0;
-        end else begin
+        end else if (run_en) begin
             state <= next_state;
             case (state)
                 IDLE: begin

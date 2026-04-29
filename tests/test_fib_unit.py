@@ -8,6 +8,7 @@ from cocotb.triggers import Timer
 
 async def reset_dut(dut, cycles=5):
     """Reset the Fibonacci unit"""
+    dut.run_en.value = 1
     dut.rst_n.value = 0
     for _ in range(cycles):
         dut.clk.value = 0
@@ -40,6 +41,7 @@ async def run_fib(dut, n: int, max_cycles: int = 100):
     dut.acc_op.value = 0
     dut.acc_src1.value = 0
     dut.acc_src2.value = 0
+    dut.run_en.value = 1
     await clock_tick(dut)
 
     # Set up operation

@@ -6,12 +6,14 @@ module pipeline_ctrl_unit (
     input  wire hazard_stall_if,
     input  wire hazard_stall_id,
     input  wire hazard_bubble_ex,
+    input  wire acc_stall_ex,
     input  wire redirect_valid,
     input  wire debug_halt,
     input  wire debug_step,
     output reg  stall_if,
     output reg  stall_id,
     output reg  bubble_ex,
+    output reg  hold_ex,
     output reg  flush_ifid,
     output reg  flush_idex,
     output reg  pipe_run_en
@@ -21,6 +23,7 @@ module pipeline_ctrl_unit (
         stall_if = 1'b0;
         stall_id = 1'b0;
         bubble_ex = 1'b0;
+        hold_ex = 1'b0;
         flush_ifid = 1'b0;
         flush_idex = 1'b0;
         pipe_run_en = 1'b1;
@@ -37,6 +40,10 @@ module pipeline_ctrl_unit (
                 stall_id = 1'b1;
                 pipe_run_en = 1'b0;
             end
+        end else if (acc_stall_ex) begin
+            stall_if = 1'b1;
+            stall_id = 1'b1;
+            hold_ex = 1'b1;
         end else begin
             stall_if = hazard_stall_if;
             stall_id = hazard_stall_id;

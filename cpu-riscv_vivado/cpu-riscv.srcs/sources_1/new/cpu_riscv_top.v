@@ -75,7 +75,7 @@ module cpu_riscv_top (
     wire core_debug_step;
 
     assign dbg_mode = debug_mode;
-    assign core_debug_step = dbg_step_req;
+    assign core_debug_step = debug_step;
 
     debug_ctrl u_debug_ctrl (
         .clk              (clk),

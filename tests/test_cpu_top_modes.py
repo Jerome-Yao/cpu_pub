@@ -5,6 +5,8 @@ from cpu_riscv_top_utils import (
     DMEMModel,
     IMEMModel,
     encode_addi,
+    encode_bgeu,
+    encode_bltu,
     encode_lb,
     encode_lbu,
     encode_lh,
@@ -21,6 +23,7 @@ from cpu_riscv_top_utils import (
 
 NOP = 0x00000013
 CUSTOM0_OPCODE = 0x0B
+FIB_OP = 0b0001
 POP8_OP = 0b0010
 
 
@@ -159,6 +162,37 @@ async def test_top_mode_subword_store_equivalence(dut):
 
 
 @cocotb.test()
+async def test_top_mode_unsigned_branch_equivalence(dut):
+    """Mode 0 and mode 1 should agree on BLTU/BGEU behavior."""
+    for mode in (0, 1):
+        dut.mode.value = mode
+        await reset_dut(dut)
+
+        imem = IMEMModel()
+        dmem = DMEMModel()
+
+        program = [
+            (0x00, encode_addi(1, 0, -1)),
+            (0x04, encode_addi(2, 0, 1)),
+            (0x08, encode_bltu(2, 1, 8)),
+            (0x0C, encode_addi(3, 0, 99)),
+            (0x10, encode_addi(3, 0, 42)),
+            (0x14, encode_bgeu(1, 2, 8)),
+            (0x18, encode_addi(4, 0, 77)),
+            (0x1C, encode_addi(4, 0, 13)),
+            (0x20, NOP),
+            (0x24, NOP),
+            (0x28, NOP),
+        ]
+        load_program(imem, program)
+
+        await run_program(dut, imem, dmem, 24)
+
+        assert await read_reg(dut, 3) == 42, f"mode {mode} BLTU result mismatch"
+        assert await read_reg(dut, 4) == 13, f"mode {mode} BGEU result mismatch"
+
+
+@cocotb.test()
 async def test_top_mode_pipeline_accelerator_writeback(dut):
     """Mode 1 should execute accelerator instructions and forward the writeback result."""
     dut.mode.value = 1
@@ -181,3 +215,28 @@ async def test_top_mode_pipeline_accelerator_writeback(dut):
 
     assert await read_reg(dut, 2) == 5
     assert await read_reg(dut, 3) == 6
+
+
+@cocotb.test()
+async def test_top_mode_pipeline_fib_writeback(dut):
+    """Mode 1 should stall for multicycle fib and then write back the result."""
+    dut.mode.value = 1
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    program = [
+        (0x00, encode_addi(1, 0, 10)),
+        (0x04, encode_acc(2, 1, 0, FIB_OP)),
+        (0x08, encode_addi(3, 2, 1)),
+        (0x0C, NOP),
+        (0x10, NOP),
+        (0x14, NOP),
+    ]
+    load_program(imem, program)
+
+    await run_program(dut, imem, dmem, 40)
+
+    assert await read_reg(dut, 2) == 55
+    assert await read_reg(dut, 3) == 56

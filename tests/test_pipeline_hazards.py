@@ -5,6 +5,8 @@ from cpu_riscv_top_utils import (
     IMEMModel,
     encode_addi,
     encode_beq,
+    encode_bgeu,
+    encode_bltu,
     encode_jal,
     encode_lui,
     encode_lw,
@@ -111,3 +113,31 @@ async def test_pipeline_branch_flush(dut):
     assert await read_reg(dut, 4) == 0x18
     assert await read_reg(dut, 5) == 13
 
+
+@cocotb.test()
+async def test_pipeline_unsigned_branch_paths(dut):
+    """BLTU and BGEU should follow unsigned comparison semantics in pipeline mode."""
+    await reset_pipeline_core(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    program = [
+        (0x00, encode_addi(1, 0, -1)),      # x1 = 0xFFFF_FFFF
+        (0x04, encode_addi(2, 0, 1)),       # x2 = 1
+        (0x08, encode_bltu(2, 1, 8)),       # 1 < 0xFFFF_FFFF, taken to 0x10
+        (0x0C, encode_addi(3, 0, 99)),      # flushed
+        (0x10, encode_addi(3, 0, 42)),
+        (0x14, encode_bgeu(1, 2, 8)),       # 0xFFFF_FFFF >= 1, taken to 0x1C
+        (0x18, encode_addi(4, 0, 77)),      # flushed
+        (0x1C, encode_addi(4, 0, 13)),
+        (0x20, NOP),
+        (0x24, NOP),
+        (0x28, NOP),
+    ]
+    load_program(imem, program)
+
+    await run_program(dut, imem, dmem, 24)
+
+    assert await read_reg(dut, 3) == 42
+    assert await read_reg(dut, 4) == 13
