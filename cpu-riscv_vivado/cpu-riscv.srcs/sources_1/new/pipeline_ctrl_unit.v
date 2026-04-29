@@ -7,6 +7,7 @@ module pipeline_ctrl_unit (
     input  wire hazard_stall_id,
     input  wire hazard_bubble_ex,
     input  wire acc_stall_ex,
+    input  wire mem_stall_mem,
     input  wire redirect_valid,
     input  wire debug_halt,
     input  wire debug_step,
@@ -40,7 +41,7 @@ module pipeline_ctrl_unit (
                 stall_id = 1'b1;
                 pipe_run_en = 1'b0;
             end
-        end else if (acc_stall_ex) begin
+        end else if (acc_stall_ex || mem_stall_mem) begin
             stall_if = 1'b1;
             stall_id = 1'b1;
             hold_ex = 1'b1;

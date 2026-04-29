@@ -97,6 +97,59 @@ async def test_top_mode_pipeline(dut):
 
 
 @cocotb.test()
+async def test_top_mode_pipeline_wait_state(dut):
+    """Mode 1 should hold on LSU wait-state and retire once memory becomes ready."""
+    dut.mode.value = 1
+    await reset_dut(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+    dmem.write(0x1000, 9)
+
+    program = [
+        (0x00, encode_lui(1, 0x00001)),
+        (0x04, NOP),
+        (0x08, NOP),
+        (0x0C, encode_lw(2, 1, 0)),
+        (0x10, encode_addi(3, 2, 1)),
+        (0x14, NOP),
+        (0x18, NOP),
+        (0x1C, NOP),
+    ]
+    load_program(imem, program)
+
+    for cycle_idx in range(28):
+        try:
+            dut.imem_rdata.value = imem.read(int(dut.imem_addr.value))
+        except ValueError:
+            dut.imem_rdata.value = NOP
+
+        dut.dmem_ready.value = 1 if cycle_idx >= 6 else 0
+        await Timer(1, unit="ns")
+        try:
+            if int(dut.dmem_valid.value):
+                addr_val = int(dut.dmem_addr.value)
+                if int(dut.dmem_we.value):
+                    dmem.write(addr_val, int(dut.dmem_wdata.value))
+                else:
+                    dut.dmem_rdata.value = dmem.read(addr_val)
+            else:
+                dut.dmem_rdata.value = 0
+        except ValueError:
+            dut.dmem_rdata.value = 0
+
+        dut.clk.value = 0
+        await Timer(1, unit="ns")
+        dut.clk.value = 1
+        await Timer(1, unit="ns")
+        dut.clk.value = 0
+        await Timer(1, unit="ns")
+
+    assert await read_reg(dut, 2) == 9
+    assert await read_reg(dut, 3) == 10
+
+
+@cocotb.test()
 async def test_top_mode_subword_load_equivalence(dut):
     """Mode 0 and mode 1 should agree on LB/LH/LBU/LHU behavior."""
     for mode in (0, 1):

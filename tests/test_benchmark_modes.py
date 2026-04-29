@@ -1,0 +1,95 @@
+import cocotb
+
+from asm_utils import assemble_program
+from benchmark_utils import (
+    BenchmarkResult,
+    DATA_BASE_ADDR,
+    RESULT_ADDR,
+    load_program,
+    run_benchmark,
+)
+from cpu_riscv_top_utils import (
+    DMEMModel,
+    IMEMModel,
+    reset_dut,
+)
+
+
+async def run_modes_for_program(
+    dut,
+    program: list[tuple[int, int]],
+    dmem_init: dict[int, int] | None = None,
+    max_cycles: int = 2000,
+) -> tuple[BenchmarkResult, BenchmarkResult]:
+    results = []
+    for mode in (0, 1):
+        await reset_dut(dut)
+        imem = IMEMModel()
+        dmem = DMEMModel()
+        load_program(imem, program)
+        for address, data in (dmem_init or {}).items():
+            dmem.write(address, data)
+        result = await run_benchmark(dut, imem, dmem, mode, max_cycles=max_cycles)
+        results.append(result)
+    return results[0], results[1]
+
+
+def assert_mode_equivalence(single: BenchmarkResult, pipeline: BenchmarkResult):
+    assert single.result_addr == RESULT_ADDR
+    assert pipeline.result_addr == RESULT_ADDR
+    assert single.result_value == pipeline.result_value, (
+        f"mode result mismatch: single={hex(single.result_value)} "
+        f"pipeline={hex(pipeline.result_value)}"
+    )
+
+
+def log_benchmark_result(name: str, single: BenchmarkResult, pipeline: BenchmarkResult):
+    speedup = single.cycles / pipeline.cycles
+    cocotb.log.info(
+        "%s cycles: single=%d pipeline=%d speedup=%.3fx result=0x%08X perf(single)=(%d,%d) perf(pipe)=(%d,%d)",
+        name,
+        single.cycles,
+        pipeline.cycles,
+        speedup,
+        single.result_value,
+        single.perf_cycles,
+        single.perf_insts,
+        pipeline.perf_cycles,
+        pipeline.perf_insts,
+    )
+    assert single.perf_cycles == single.cycles
+    assert pipeline.perf_cycles == pipeline.cycles
+    assert single.perf_insts > 0
+    assert pipeline.perf_insts > 0
+
+
+@cocotb.test()
+async def test_benchmark_arithmetic_loop_modes(dut):
+    """Arithmetic loop benchmark: same result, pipeline should be faster."""
+    program = assemble_program("tests/asm/bench_arithmetic_loop.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=400)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("arithmetic_loop", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_raw_hazard_loop_modes(dut):
+    """RAW-heavy benchmark: same result, pipeline should benefit from forwarding."""
+    program = assemble_program("tests/asm/bench_raw_hazard_loop.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=500)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("raw_hazard_loop", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_load_use_loop_modes(dut):
+    """Load-use benchmark: same result, pipeline should still beat single-cycle."""
+    program = assemble_program("tests/asm/bench_load_use_loop.S")
+    single, pipeline = await run_modes_for_program(
+        dut,
+        program,
+        dmem_init={DATA_BASE_ADDR: 1},
+        max_cycles=600,
+    )
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("load_use_loop", single, pipeline)

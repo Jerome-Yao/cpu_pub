@@ -1283,15 +1283,7 @@ async def test_cpu_bgeu_branch_not_taken(dut):
 
 @cocotb.test()
 async def test_cpu_lsu_wait_state(dut):
-    """Test LSU handling of dmem_ready=0 wait state
-
-    NOTE: This test documents a known RTL limitation.
-    In the current single-cycle CPU, LSU's dmem_valid requires dmem_ready=1
-    to assert, so the LSU cannot independently wait for memory.
-    The ACT state (wait for dmem_ready) only works when memory itself
-    controls dmem_ready, not when it's externally driven.
-    This test validates the CURRENT behavior, not the ideal behavior.
-    """
+    """Test single-cycle core holds on LSU wait state and completes once memory is ready."""
     await reset_dut(dut)
 
     imem = IMEMModel()
@@ -1306,6 +1298,8 @@ async def test_cpu_lsu_wait_state(dut):
     imem.load_instruction(0x00, encode_lui(1, 0x00001))
     imem.load_instruction(0x04, encode_lw(2, 1, 0))  # lw x2, 0(x1)
     imem.load_instruction(0x08, 0x00000013)
+
+    saw_lsu_wait_snapshot = False
 
     # First 3 cycles: dmem_ready=0
     # After that: dmem_ready=1
@@ -1332,20 +1326,28 @@ async def test_cpu_lsu_wait_state(dut):
             except ValueError:
                 dut.dmem_rdata.value = 0
 
+        if i == 1 and hasattr(dut, "dbg_snapshot_req"):
+            dut.dbg_snapshot_req.value = 1
+        elif i == 2 and hasattr(dut, "dbg_snapshot_req"):
+            dut.dbg_snapshot_req.value = 0
+
         await clock_tick(dut)
+
+        if i >= 2 and hasattr(dut, "dbg_snap_valid") and int(dut.dbg_snap_valid.value):
+            try:
+                snap_hazard = int(dut.dbg_snap_hazard.value)
+                if snap_hazard & 0x02:
+                    saw_lsu_wait_snapshot = True
+            except ValueError:
+                pass
 
     # Wait for NBA and writeback
     await Timer(10, unit="ns")
 
     x2 = await read_reg(dut, 2)
-
-    # In current single-cycle CPU, when dmem_ready=0:
-    # - dmem_valid is 0, so LSU doesn't initiate memory access
-    # - lsu_done stays 0, no writeback occurs
-    # - Load doesn't complete even after dmem_ready becomes 1
-    # This is the documented limitation #3 in the debug report.
-    # EXPECTED: x2 == 0 (load never completed)
-    assert x2 == 0, f"x2 should be 0 (load cannot complete with dmem_ready=0 in single-cycle CPU), got {hex(x2)}"
+    assert x2 == 0xDEADBEEF, \
+        f"x2 should complete after wait-state release, expected 0xDEADBEEF, got {hex(x2)}"
+    assert saw_lsu_wait_snapshot, "snapshot hazard flags should expose the single-cycle LSU wait-state"
 
 
 # =============================================================================

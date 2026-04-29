@@ -36,7 +36,11 @@ module pipeline_core (
     output wire [1023:0] rf_snapshot_bus,
     output wire [159:0]  stage_pc_bus,
     output wire [159:0]  stage_instr_bus,
-    output wire [7:0]    hazard_flags
+    output wire [7:0]    hazard_flags,
+
+    // Performance counters
+    output wire [63:0]   perf_cycle_cnt,
+    output wire [63:0]   perf_inst_cnt
 );
 
     // ============================================================
@@ -55,6 +59,7 @@ module pipeline_core (
     wire        pipe_run_en;
     wire        fib_busy_ex;
     wire        acc_stall_ex;
+    wire        mem_stall_mem;
 
     assign imem_valid = 1'b1;
     assign dbg_pc = pc_if;
@@ -246,6 +251,7 @@ module pipeline_core (
         .hazard_stall_id (hazard_stall_id),
         .hazard_bubble_ex(hazard_bubble_ex),
         .acc_stall_ex    (acc_stall_ex),
+        .mem_stall_mem   (mem_stall_mem),
         .redirect_valid  (redirect_valid_ex),
         .debug_halt      (debug_halt),
         .debug_step      (debug_step),
@@ -290,6 +296,10 @@ module pipeline_core (
     wire        branch_taken_ex;
     wire [31:0] link_pc_ex;
     wire [31:0] if_instr_now;
+    wire        retire_valid;
+
+    reg [63:0] perf_cycle_cnt_r;
+    reg [63:0] perf_inst_cnt_r;
 
     assign exmem_fwd_regwrite = exmem_valid && exmem_reg_write_en && !exmem_is_load;
     assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc :
@@ -297,6 +307,7 @@ module pipeline_core (
                                 exmem_alu_res;
     assign memwb_forward_data = wb_data;
     assign if_instr_now = imem_rdata;
+    assign retire_valid = pipe_run_en && !ctrl_hold_ex && memwb_valid;
 
     forwarding_unit u_fwd (
         .idex_rs1       (idex_rs1_idx),
@@ -433,7 +444,7 @@ module pipeline_core (
     // ============================================================
     wire [31:0] load_result_mem;
     wire        lsu_done_mem;
-    wire        lsu_stall_unused_mem;
+    wire        lsu_stall_mem;
 
     lsu u_lsu (
         .clk         (clk),
@@ -448,13 +459,15 @@ module pipeline_core (
         .dmem_rdata  (dmem_rdata),
         .dmem_ready  (dmem_ready),
         .lsu_done    (lsu_done_mem),
-        .lsu_stall   (lsu_stall_unused_mem),
+        .lsu_stall   (lsu_stall_mem),
         .load_result (load_result_mem),
         .dmem_valid  (dmem_valid),
         .dmem_we     (dmem_we),
         .dmem_addr   (dmem_addr),
         .dmem_wdata  (dmem_wdata)
     );
+
+    assign mem_stall_mem = exmem_valid && (exmem_is_load || exmem_is_store) && lsu_stall_mem;
 
     // ============================================================
     // PIPELINE REGISTERS
@@ -666,9 +679,25 @@ module pipeline_core (
         ctrl_flush_idex,
         ctrl_flush_ifid,
         ctrl_bubble_ex,
+        mem_stall_mem,
         ctrl_stall_id,
-        ctrl_stall_if,
-        ((fwd_a_sel != 2'b00) || (fwd_b_sel != 2'b00))
+        (ctrl_stall_if || ((fwd_a_sel != 2'b00) || (fwd_b_sel != 2'b00)))
     };
+    assign perf_cycle_cnt = perf_cycle_cnt_r;
+    assign perf_inst_cnt = perf_inst_cnt_r;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            perf_cycle_cnt_r <= 64'd0;
+            perf_inst_cnt_r <= 64'd0;
+        end else begin
+            if (pipe_run_en || debug_step) begin
+                perf_cycle_cnt_r <= perf_cycle_cnt_r + 64'd1;
+            end
+            if (retire_valid) begin
+                perf_inst_cnt_r <= perf_inst_cnt_r + 64'd1;
+            end
+        end
+    end
 
 endmodule

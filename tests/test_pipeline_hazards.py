@@ -1,4 +1,5 @@
 import cocotb
+from cocotb.triggers import Timer
 
 from cpu_riscv_top_utils import (
     DMEMModel,
@@ -141,3 +142,55 @@ async def test_pipeline_unsigned_branch_paths(dut):
 
     assert await read_reg(dut, 3) == 42
     assert await read_reg(dut, 4) == 13
+
+
+@cocotb.test()
+async def test_pipeline_memory_wait_state_hold(dut):
+    """Pipeline should hold on LSU wait-state and complete once memory becomes ready."""
+    await reset_pipeline_core(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+    dmem.write(0x1000, 9)
+
+    program = [
+        (0x00, encode_lui(1, 0x00001)),
+        (0x04, NOP),
+        (0x08, NOP),
+        (0x0C, encode_lw(2, 1, 0)),
+        (0x10, encode_addi(3, 2, 1)),
+        (0x14, NOP),
+        (0x18, NOP),
+        (0x1C, NOP),
+    ]
+    load_program(imem, program)
+
+    for cycle_idx in range(28):
+        try:
+            dut.imem_rdata.value = imem.read(int(dut.imem_addr.value))
+        except ValueError:
+            dut.imem_rdata.value = NOP
+
+        dut.dmem_ready.value = 1 if cycle_idx >= 6 else 0
+        await Timer(1, unit="ns")
+        try:
+            if int(dut.dmem_valid.value):
+                addr_val = int(dut.dmem_addr.value)
+                if int(dut.dmem_we.value):
+                    dmem.write(addr_val, int(dut.dmem_wdata.value))
+                else:
+                    dut.dmem_rdata.value = dmem.read(addr_val)
+            else:
+                dut.dmem_rdata.value = 0
+        except ValueError:
+            dut.dmem_rdata.value = 0
+
+        dut.clk.value = 0
+        await Timer(1, unit="ns")
+        dut.clk.value = 1
+        await Timer(1, unit="ns")
+        dut.clk.value = 0
+        await Timer(1, unit="ns")
+
+    assert await read_reg(dut, 2) == 9
+    assert await read_reg(dut, 3) == 10

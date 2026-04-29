@@ -65,6 +65,7 @@ INTEGRATION_TESTS = [
     "test_cpu_accelerators",
     "test_cpu_top_modes",
     "test_debug_mode",
+    "test_benchmark_modes",
 ]
 
 # Unit tests that run against individual modules

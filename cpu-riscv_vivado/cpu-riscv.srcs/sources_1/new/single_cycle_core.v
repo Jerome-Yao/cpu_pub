@@ -38,7 +38,11 @@ module single_cycle_core (
     output wire [1023:0] rf_snapshot_bus,
     output wire [159:0] stage_pc_bus,
     output wire [159:0] stage_instr_bus,
-    output wire [7:0] hazard_flags
+    output wire [7:0] hazard_flags,
+
+    // Performance counters
+    output wire [63:0] perf_cycle_cnt,
+    output wire [63:0] perf_inst_cnt
 );
 
     // ============================================================
@@ -124,7 +128,7 @@ module single_cycle_core (
     // ============================================================
     wire [31:0] load_result;
     wire lsu_done;
-    wire lsu_stall_unused;
+    wire lsu_stall;
 
     // ============================================================
     // ACCELERATOR SIGNALS
@@ -152,6 +156,10 @@ module single_cycle_core (
     // ============================================================
     wire [31:0] wb_data;
     wire wb_valid;
+    wire retire_valid;
+
+    reg [63:0] perf_cycle_cnt_r;
+    reg [63:0] perf_inst_cnt_r;
 
     // ============================================================
     // DEBUG SIGNALS
@@ -185,7 +193,12 @@ module single_cycle_core (
                     3'b000;
 
     assign wr_en = reg_write_en && ctrl_valid && dec_valid &&
+                   (!is_load || lsu_done) &&
                    (!acc_ctrl_valid || acc_done);
+    assign retire_valid = instr_valid_if && dec_valid && (ctrl_valid || acc_ctrl_valid) &&
+                          (!lsu_valid || lsu_done) &&
+                          (!acc_ctrl_valid || acc_done) &&
+                          fetch_en;
 
     assign wr_data = wb_data;
 
@@ -193,7 +206,7 @@ module single_cycle_core (
     assign acc_stall = fib_acc_pending && !fib_done;
 
     assign fetch_en = ~debug_halt | debug_step;
-    assign stall_if = acc_stall;
+    assign stall_if = acc_stall || lsu_stall;
     assign flush_if = redirect_valid;
 
     assign imem_valid = fetch_en;
@@ -294,7 +307,7 @@ module single_cycle_core (
         .dmem_rdata  (dmem_rdata),
         .dmem_ready  (dmem_ready),
         .lsu_done    (lsu_done),
-        .lsu_stall   (lsu_stall_unused),
+        .lsu_stall   (lsu_stall),
         .load_result (load_result),
         .dmem_valid  (dmem_valid),
         .dmem_we     (dmem_we),
@@ -368,6 +381,24 @@ module single_cycle_core (
     assign stage_instr_bus = {
         32'h0000_0000, 32'h0000_0000, 32'h0000_0000, 32'h0000_0000, imem_rdata
     };
-    assign hazard_flags = 8'h00;
+    // Single-cycle core has no pipeline hazards, but it can still surface
+    // observable execution holds and control redirects for debug snapshots.
+    assign hazard_flags = {4'b0000, debug_halt, redirect_valid, lsu_stall, acc_stall};
+    assign perf_cycle_cnt = perf_cycle_cnt_r;
+    assign perf_inst_cnt = perf_inst_cnt_r;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            perf_cycle_cnt_r <= 64'd0;
+            perf_inst_cnt_r <= 64'd0;
+        end else begin
+            if (fetch_en) begin
+                perf_cycle_cnt_r <= perf_cycle_cnt_r + 64'd1;
+            end
+            if (retire_valid) begin
+                perf_inst_cnt_r <= perf_inst_cnt_r + 64'd1;
+            end
+        end
+    end
 
 endmodule

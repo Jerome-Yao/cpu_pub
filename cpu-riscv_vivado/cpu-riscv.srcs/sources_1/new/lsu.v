@@ -63,7 +63,7 @@ module lsu(
     assign dmem_valid = use_hold_req ? (hold_is_load || hold_is_store) : req_valid_now;
     assign dmem_we = use_hold_req ? hold_is_store : grant_store;
     assign dmem_addr = use_hold_req ? hold_addr : req_addr_now;
-    assign lsu_stall = (state == ACT) && !dmem_ready;
+    assign lsu_stall = (req_valid_now && !dmem_ready) || ((state == ACT) && !dmem_ready);
 
     wire [31:0] active_addr;
     wire [2:0]  active_funct3;
