@@ -22,6 +22,8 @@ RTL_PATH = PROJ_PATH / "cpu-riscv_vivado" / "cpu-riscv.srcs" / "sources_1" / "ne
 # All RTL sources for cpu_riscv_top
 RTL_SOURCES = [
     RTL_PATH / "cpu_riscv_top.v",
+    RTL_PATH / "single_cycle_core.v",
+    RTL_PATH / "pipeline_core.v",
     RTL_PATH / "fetch_unit.v",
     RTL_PATH / "decode_unit.v",
     RTL_PATH / "controller.v",
@@ -34,6 +36,11 @@ RTL_SOURCES = [
     RTL_PATH / "popcount8_unit.v",
     RTL_PATH / "fp16_classify_unit.v",
     RTL_PATH / "fp16_q34_unit.v",
+    RTL_PATH / "hazard_detect_unit.v",
+    RTL_PATH / "forwarding_unit.v",
+    RTL_PATH / "pipeline_ctrl_unit.v",
+    RTL_PATH / "debug_ctrl.v",
+    RTL_PATH / "debug_snapshot.v",
 ]
 
 # Simulators supported
@@ -55,6 +62,8 @@ INTEGRATION_TESTS = [
     "test_cpu_riscv_top",
     "test_cpu_riscv_top_complex",
     "test_cpu_accelerators",
+    "test_cpu_top_modes",
+    "test_debug_mode",
 ]
 
 # Unit tests that run against individual modules
@@ -131,6 +140,42 @@ UNIT_TESTS = {
         "hdl_toplevel": "debug_snapshot",
         "sources": [RTL_PATH / "debug_snapshot.v"],
     },
+    "test_pipeline_core_smoke": {
+        "hdl_toplevel": "pipeline_core",
+        "sources": [
+            RTL_PATH / "pipeline_core.v",
+            RTL_PATH / "fetch_unit.v",
+            RTL_PATH / "decode_unit.v",
+            RTL_PATH / "controller.v",
+            RTL_PATH / "regfile.v",
+            RTL_PATH / "imm_gen.v",
+            RTL_PATH / "alu.v",
+            RTL_PATH / "branch_jump_unit.v",
+            RTL_PATH / "lsu.v",
+            RTL_PATH / "wb_mux.v",
+            RTL_PATH / "hazard_detect_unit.v",
+            RTL_PATH / "forwarding_unit.v",
+            RTL_PATH / "pipeline_ctrl_unit.v",
+        ],
+    },
+    "test_pipeline_hazards": {
+        "hdl_toplevel": "pipeline_core",
+        "sources": [
+            RTL_PATH / "pipeline_core.v",
+            RTL_PATH / "fetch_unit.v",
+            RTL_PATH / "decode_unit.v",
+            RTL_PATH / "controller.v",
+            RTL_PATH / "regfile.v",
+            RTL_PATH / "imm_gen.v",
+            RTL_PATH / "alu.v",
+            RTL_PATH / "branch_jump_unit.v",
+            RTL_PATH / "lsu.v",
+            RTL_PATH / "wb_mux.v",
+            RTL_PATH / "hazard_detect_unit.v",
+            RTL_PATH / "forwarding_unit.v",
+            RTL_PATH / "pipeline_ctrl_unit.v",
+        ],
+    },
 }
 
 # Combined - all tests
@@ -165,24 +210,24 @@ def run_tests(
     sys.path.insert(0, str(test_dir))
 
     # Build and run integration tests (full cpu_riscv_top)
-    if integration_modules:
-        build_dir = str(PROJ_PATH / "tests" / "sim_build")
+    for module in integration_modules:
+        if module not in available:
+            print(f"Warning: test module '{module}' not found, skipping")
+            continue
+
+        print(f"\n{'='*60}\nRunning {module} with simulator: {sim}\n{'='*60}")
+        integration_build_dir = str(PROJ_PATH / "tests" / "sim_build" / module)
         runner.build(
             sources=RTL_SOURCES,
             hdl_toplevel="cpu_riscv_top",
-            build_dir=build_dir,
+            build_dir=integration_build_dir,
+            clean=True,
         )
-
-        for module in integration_modules:
-            if module not in available:
-                print(f"Warning: test module '{module}' not found, skipping")
-                continue
-            print(f"\n{'='*60}\nRunning {module} with simulator: {sim}\n{'='*60}")
-            runner.test(
-                hdl_toplevel="cpu_riscv_top",
-                test_module=module,
-                build_dir=build_dir,
-            )
+        runner.test(
+            hdl_toplevel="cpu_riscv_top",
+            test_module=module,
+            build_dir=integration_build_dir,
+        )
 
     # Run unit tests (individual modules)
     for module_name, config in unit_modules:

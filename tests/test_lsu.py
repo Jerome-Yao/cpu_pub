@@ -138,6 +138,9 @@ async def test_ready_late_behavior(dut):
     # Hold for several cycles
     for _ in range(5):
         await clock_tick(dut)
+        assert dut.dmem_valid.value == 1, f"dmem_valid should stay asserted while waiting, got {dut.dmem_valid.value}"
+        assert dut.lsu_stall.value == 1, f"lsu_stall should be 1 while waiting, got {dut.lsu_stall.value}"
+        assert dut.dmem_addr.value == 0x1000, f"dmem_addr should hold at 0x1000, got {hex(int(dut.dmem_addr.value))}"
 
     # LSU should not complete while dmem_ready=0
     assert dut.lsu_done.value == 0, f"lsu_done should be 0 when dmem_ready=0, got {dut.lsu_done.value}"
@@ -148,6 +151,37 @@ async def test_ready_late_behavior(dut):
 
     # Should complete
     assert dut.lsu_done.value == 1, f"lsu_done should be 1 after dmem_ready=1, got {dut.lsu_done.value}"
+    assert dut.lsu_stall.value == 0, f"lsu_stall should deassert after completion, got {dut.lsu_stall.value}"
+
+
+@cocotb.test()
+async def test_request_fields_hold_while_waiting(dut):
+    """Pipeline support: held request fields must remain stable through ACT state."""
+    await reset_dut(dut)
+
+    dut.lsu_valid.value = 1
+    dut.is_load.value = 0
+    dut.is_store.value = 1
+    dut.addr_base.value = 0x2000
+    dut.addr_offs.value = 0x0010
+    dut.store_data.value = 0xCAFEBABE
+    dut.dmem_rdata.value = 0
+    dut.dmem_ready.value = 0
+
+    await clock_tick(dut)
+
+    assert dut.dmem_valid.value == 1, f"dmem_valid should remain asserted in ACT, got {dut.dmem_valid.value}"
+    assert dut.dmem_we.value == 1, f"dmem_we should remain asserted for held store, got {dut.dmem_we.value}"
+    assert dut.dmem_addr.value == 0x2010, f"held address should be 0x2010, got {hex(int(dut.dmem_addr.value))}"
+    assert dut.dmem_wdata.value == 0xCAFEBABE, f"held write data should be 0xCAFEBABE, got {hex(int(dut.dmem_wdata.value))}"
+
+    dut.addr_base.value = 0x3000
+    dut.addr_offs.value = 0x0020
+    dut.store_data.value = 0x12345678
+    await Timer(1, units="ns")
+
+    assert dut.dmem_addr.value == 0x2010, f"held address changed unexpectedly to {hex(int(dut.dmem_addr.value))}"
+    assert dut.dmem_wdata.value == 0xCAFEBABE, f"held write data changed unexpectedly to {hex(int(dut.dmem_wdata.value))}"
 
 
 @cocotb.test()

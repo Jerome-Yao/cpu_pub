@@ -271,6 +271,16 @@ def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
 
 async def reset_dut(dut, cycles: int = 5):
     """Reset the CPU"""
+    if hasattr(dut, "mode"):
+        dut.mode.value = 0
+    if hasattr(dut, "dbg_pause_req"):
+        dut.dbg_pause_req.value = 0
+    if hasattr(dut, "dbg_step_req"):
+        dut.dbg_step_req.value = 0
+    if hasattr(dut, "dbg_continue_req"):
+        dut.dbg_continue_req.value = 0
+    if hasattr(dut, "dbg_snapshot_req"):
+        dut.dbg_snapshot_req.value = 0
     dut.rst_n.value = 0
     for _ in range(cycles):
         dut.clk.value = 0

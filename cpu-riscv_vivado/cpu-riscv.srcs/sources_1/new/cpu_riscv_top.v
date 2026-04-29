@@ -1,8 +1,6 @@
-// cpu_riscv_top.v
-// RISC-V CPU Top-Level Integration Module
-// Single-cycle core integrating all 9 baseline modules
-
 `timescale 1ns / 1ps
+// cpu_riscv_top.v
+// Dual-mode top wrapper for single-cycle and pipeline cores with shared debug blocks.
 
 module cpu_riscv_top (
     // Clock and reset
@@ -25,13 +23,27 @@ module cpu_riscv_top (
     output wire dmem_valid,
     input wire dmem_ready,
 
-    // Debug interface (reserved for future UART debug module)
+    // Debug execution requests
+    input wire dbg_pause_req,
+    input wire dbg_step_req,
+    input wire dbg_continue_req,
+    input wire dbg_snapshot_req,
+
+    // Debug interface
     output wire [31:0] dbg_pc,
     output wire dbg_halted,
+    output wire dbg_mode,
 
     // Debug register read interface
     input wire [4:0] dbg_reg_addr,
-    output wire [31:0] dbg_reg_data
+    output wire [31:0] dbg_reg_data,
+
+    // Snapshot outputs
+    output wire dbg_snap_valid,
+    output wire [1023:0] dbg_snap_rf,
+    output wire [159:0] dbg_snap_stage_pc,
+    output wire [159:0] dbg_snap_stage_instr,
+    output wire [7:0] dbg_snap_hazard
 );
 
 `ifdef WAVES
@@ -41,341 +53,163 @@ module cpu_riscv_top (
     end
 `endif
 
-    // ============================================================
-    // FETCH STAGE SIGNALS
-    // ============================================================
-    wire [31:0] pc_if;
-    wire instr_valid_if;
-    wire fetch_en;
-    wire redirect_valid;
-    wire [31:0] redirect_pc;
-    wire stall_if;
-    wire flush_if;
+    reg mode_latched;
+    reg mode_locked;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            mode_latched <= mode;
+            mode_locked <= 1'b0;
+        end else if (!mode_locked) begin
+            mode_latched <= mode;
+            mode_locked <= 1'b1;
+        end
+    end
 
     // ============================================================
-    // DECODE STAGE SIGNALS
+    // Shared debug control
     // ============================================================
-    wire [6:0] opcode;
-    wire [4:0] rd_idx;
-    wire [4:0] rs1_idx;
-    wire [4:0] rs2_idx;
-    wire [2:0] funct3;
-    wire [6:0] funct7;
-    wire [2:0] imm_sel;
-    wire dec_valid;
+    wire debug_halt;
+    wire debug_step;
+    wire debug_mode;
+    wire core_debug_step;
+
+    assign dbg_mode = debug_mode;
+    assign core_debug_step = dbg_step_req;
+
+    debug_ctrl u_debug_ctrl (
+        .clk              (clk),
+        .rst_n            (rst_n),
+        .dbg_pause_req    (dbg_pause_req),
+        .dbg_step_req     (dbg_step_req),
+        .dbg_continue_req (dbg_continue_req),
+        .core_busy        (1'b0),
+        .debug_halt       (debug_halt),
+        .debug_step       (debug_step),
+        .debug_mode       (debug_mode)
+    );
 
     // ============================================================
-    // CONTROL SIGNALS
+    // Single-cycle core wires
     // ============================================================
-    wire [3:0] alu_op;
-    wire reg_write_en;
-    wire src2_is_imm;
-    wire ctrl_valid;
-    wire acc_ctrl_valid;
-    wire [3:0] acc_op;
-    wire is_branch;
-    wire is_jal;
-    wire is_jalr;
-    wire is_load;
-    wire is_store;
-    wire is_auipc;
-    wire lsu_valid;
-    wire [2:0] wb_sel;
+    wire [31:0] sc_imem_addr;
+    wire        sc_imem_valid;
+    wire [31:0] sc_dmem_addr;
+    wire [31:0] sc_dmem_wdata;
+    wire        sc_dmem_we;
+    wire        sc_dmem_valid;
+    wire [31:0] sc_dbg_pc;
+    wire        sc_dbg_halted;
+    wire [31:0] sc_dbg_reg_data;
+    wire [1023:0] sc_rf_snapshot_bus;
+    wire [159:0]  sc_stage_pc_bus;
+    wire [159:0]  sc_stage_instr_bus;
+    wire [7:0]    sc_hazard_flags;
 
-    // ============================================================
-    // REGISTER FILE SIGNALS
-    // ============================================================
-    wire [4:0] rd_addr1;
-    wire [4:0] rd_addr2;
-    wire [31:0] rs1_val;
-    wire [31:0] rs2_val;
-    wire wr_en;
-    wire [4:0] wr_addr;
-    wire [31:0] wr_data;
-
-    assign rd_addr1 = rs1_idx;
-    assign rd_addr2 = rs2_idx;
-    assign wr_addr = rd_idx;
-
-    // ============================================================
-    // IMMEDIATE GENERATOR
-    // ============================================================
-    wire [31:0] imm_out;
-
-    // ============================================================
-    // ALU SIGNALS
-    // ============================================================
-    wire [31:0] alu_src2;
-    wire [31:0] alu_src1;
-    wire [31:0] alu_res;
-    wire alu_valid;
-
-    assign alu_src2 = src2_is_imm ? imm_out : rs2_val;
-    assign alu_src1 = is_auipc ? pc_if : rs1_val;
-
-    // ============================================================
-    // BRANCH/JUMP UNIT SIGNALS
-    // ============================================================
-    wire branch_taken;
-    wire [31:0] link_pc;
-
-    // ============================================================
-    // LSU SIGNALS
-    // ============================================================
-    wire [31:0] load_result;
-    wire lsu_done;
-
-    // ============================================================
-    // ACCELERATOR SIGNALS
-    // ============================================================
-    wire [31:0] acc_result;
-    wire acc_done;
-    wire acc_err_unused;
-    wire [31:0] popcount_result;
-    wire popcount_done;
-    wire popcount_err;
-    wire [31:0] fp16_classify_result;
-    wire fp16_classify_done;
-    wire fp16_classify_err;
-    wire [31:0] fp16_q34_result;
-    wire fp16_q34_done;
-    wire fp16_q34_err;
-
-    // ============================================================
-    // WRITEBACK SIGNALS
-    // ============================================================
-    wire [31:0] wb_data;
-    wire wb_valid;
-
-    // ============================================================
-    // DEBUG SIGNALS (Reserved for future UART debug module)
-    // ============================================================
-    assign dbg_pc = pc_if;
-    assign dbg_halted = 1'b0;  // Reserved for future use
-    // dbg_reg_data is connected directly to regfile debug port
-
-    // ============================================================
-    // CONTROL SIGNAL LOGIC
-    // ============================================================
-
-    // Branch condition evaluation based on funct3
-    // 000: beq  (branch_taken = (rs1 == rs2))
-    // 001: bne  (branch_taken = (rs1 != rs2))
-    // 100: blt  (branch_taken = ($signed(rs1) < $signed(rs2)))
-    // 101: bge  (branch_taken = ($signed(rs1) >= $signed(rs2)))
-    wire branch_cond_met;
-    assign branch_cond_met =
-        (funct3 == 3'b000 && rs1_val == rs2_val) ||   // beq
-        (funct3 == 3'b001 && rs1_val != rs2_val) ||   // bne
-        (funct3 == 3'b100 && $signed(rs1_val) < $signed(rs2_val)) ||   // blt (signed)
-        (funct3 == 3'b101 && $signed(rs1_val) >= $signed(rs2_val));    // bge (signed)
-
-    assign branch_taken = is_branch && branch_cond_met;
-
-    // Instruction type detection
-    assign is_branch = dec_valid && (opcode == 7'b1100011);
-    assign is_jal    = dec_valid && (opcode == 7'b1101111);
-    assign is_jalr   = dec_valid && (opcode == 7'b1100111);
-    assign is_load   = dec_valid && (opcode == 7'b0000011);
-    assign is_store  = dec_valid && (opcode == 7'b0100011);
-    assign is_auipc  = dec_valid && (opcode == 7'b0010111);
-    assign lsu_valid = is_load || is_store;
-
-    // Writeback select: 000=alu, 001=lsu, 010=link
-    assign wb_sel = acc_ctrl_valid ? 3'b011 :
-                    is_load ? 3'b001 :
-                    (is_jal || is_jalr) ? 3'b010 :
-                    3'b000;
-
-    // Register write enable
-    assign wr_en = reg_write_en && ctrl_valid && dec_valid &&
-                   (!acc_ctrl_valid || acc_done);
-
-    // Writeback data
-    assign wr_data = wb_data;
-
-    // Fetch control signals
-    assign fetch_en = 1'b1;  // Always fetch in single-cycle
-    assign stall_if = 1'b0;  // No stalls in single-cycle
-    assign flush_if = redirect_valid;  // Flush when redirect is valid
-
-    // imem_valid indicates fetch is active
-    assign imem_valid = fetch_en;
-
-    // ============================================================
-    // FETCH UNIT
-    // ============================================================
-    fetch_unit u_fetch (
+    single_cycle_core u_single_cycle_core (
         .clk            (clk),
         .rst_n          (rst_n),
-        .fetch_en       (fetch_en),
-        .redirect_valid (redirect_valid),
-        .redirect_pc    (redirect_pc),
-        .stall_if       (stall_if),
-        .flush_if       (flush_if),
-        .pc_if          (pc_if),
-        .instr_valid_if (instr_valid_if),
-        .imem_addr      (imem_addr)
+        .imem_addr      (sc_imem_addr),
+        .imem_rdata     (imem_rdata),
+        .imem_valid     (sc_imem_valid),
+        .dmem_addr      (sc_dmem_addr),
+        .dmem_wdata     (sc_dmem_wdata),
+        .dmem_rdata     (dmem_rdata),
+        .dmem_we        (sc_dmem_we),
+        .dmem_valid     (sc_dmem_valid),
+        .dmem_ready     (dmem_ready),
+        .debug_halt     (debug_halt),
+        .debug_step     (core_debug_step),
+        .dbg_pc         (sc_dbg_pc),
+        .dbg_halted     (sc_dbg_halted),
+        .dbg_reg_addr   (dbg_reg_addr),
+        .dbg_reg_data   (sc_dbg_reg_data),
+        .rf_snapshot_bus(sc_rf_snapshot_bus),
+        .stage_pc_bus   (sc_stage_pc_bus),
+        .stage_instr_bus(sc_stage_instr_bus),
+        .hazard_flags   (sc_hazard_flags)
     );
 
     // ============================================================
-    // DECODE UNIT
+    // Pipeline core wires
     // ============================================================
-    decode_unit u_decode (
-        .instr      (imem_rdata),
-        .instr_valid(instr_valid_if),
-        .dec_valid  (dec_valid),
-        .opcode     (opcode),
-        .rd_idx     (rd_idx),
-        .rs1_idx    (rs1_idx),
-        .rs2_idx    (rs2_idx),
-        .funct3     (funct3),
-        .funct7     (funct7),
-        .imm_sel    (imm_sel)
+    wire [31:0] pipe_imem_addr;
+    wire        pipe_imem_valid;
+    wire [31:0] pipe_dmem_addr;
+    wire [31:0] pipe_dmem_wdata;
+    wire        pipe_dmem_we;
+    wire        pipe_dmem_valid;
+    wire [31:0] pipe_dbg_pc;
+    wire        pipe_dbg_halted;
+    wire [31:0] pipe_dbg_reg_data;
+    wire [1023:0] pipe_rf_snapshot_bus;
+    wire [159:0]  pipe_stage_pc_bus;
+    wire [159:0]  pipe_stage_instr_bus;
+    wire [7:0]    pipe_hazard_flags;
+
+    pipeline_core u_pipeline_core (
+        .clk            (clk),
+        .rst_n          (rst_n),
+        .imem_addr      (pipe_imem_addr),
+        .imem_rdata     (imem_rdata),
+        .imem_valid     (pipe_imem_valid),
+        .dmem_addr      (pipe_dmem_addr),
+        .dmem_wdata     (pipe_dmem_wdata),
+        .dmem_rdata     (dmem_rdata),
+        .dmem_we        (pipe_dmem_we),
+        .dmem_valid     (pipe_dmem_valid),
+        .dmem_ready     (dmem_ready),
+        .debug_halt     (debug_halt),
+        .debug_step     (core_debug_step),
+        .dbg_pc         (pipe_dbg_pc),
+        .dbg_halted     (pipe_dbg_halted),
+        .dbg_reg_addr   (dbg_reg_addr),
+        .dbg_reg_data   (pipe_dbg_reg_data),
+        .rf_snapshot_bus(pipe_rf_snapshot_bus),
+        .stage_pc_bus   (pipe_stage_pc_bus),
+        .stage_instr_bus(pipe_stage_instr_bus),
+        .hazard_flags   (pipe_hazard_flags)
     );
 
     // ============================================================
-    // CONTROLLER
+    // Active-core mux
     // ============================================================
-    controller u_ctrl (
-        .instr        (imem_rdata),
-        .alu_op       (alu_op),
-        .reg_write_en (reg_write_en),
-        .src2_is_imm  (src2_is_imm),
-        .ctrl_valid   (ctrl_valid),
-        .acc_valid    (acc_ctrl_valid),
-        .acc_op       (acc_op)
-    );
+    assign imem_addr = mode_latched ? pipe_imem_addr : sc_imem_addr;
+    assign imem_valid = mode_latched ? pipe_imem_valid : sc_imem_valid;
+    assign dmem_addr = mode_latched ? pipe_dmem_addr : sc_dmem_addr;
+    assign dmem_wdata = mode_latched ? pipe_dmem_wdata : sc_dmem_wdata;
+    assign dmem_we = mode_latched ? pipe_dmem_we : sc_dmem_we;
+    assign dmem_valid = mode_latched ? pipe_dmem_valid : sc_dmem_valid;
+    assign dbg_pc = mode_latched ? pipe_dbg_pc : sc_dbg_pc;
+    assign dbg_halted = mode_latched ? pipe_dbg_halted : sc_dbg_halted;
+    assign dbg_reg_data = mode_latched ? pipe_dbg_reg_data : sc_dbg_reg_data;
+
+    wire [1023:0] active_rf_snapshot_bus;
+    wire [159:0]  active_stage_pc_bus;
+    wire [159:0]  active_stage_instr_bus;
+    wire [7:0]    active_hazard_flags;
+
+    assign active_rf_snapshot_bus = mode_latched ? pipe_rf_snapshot_bus : sc_rf_snapshot_bus;
+    assign active_stage_pc_bus = mode_latched ? pipe_stage_pc_bus : sc_stage_pc_bus;
+    assign active_stage_instr_bus = mode_latched ? pipe_stage_instr_bus : sc_stage_instr_bus;
+    assign active_hazard_flags = mode_latched ? pipe_hazard_flags : sc_hazard_flags;
 
     // ============================================================
-    // REGISTER FILE
+    // Snapshot capture
     // ============================================================
-    regfile u_regfile (
-        .clk       (clk),
-        .rst_n     (rst_n),
-        .rd_addr1  (rd_addr1),
-        .rd_data1  (rs1_val),
-        .rd_addr2   (rd_addr2),
-        .rd_data2  (rs2_val),
-        .wr_en     (wr_en),
-        .wr_addr   (wr_addr),
-        .wr_data   (wr_data),
-        .dbg_addr  (dbg_reg_addr),
-        .dbg_data  (dbg_reg_data)
-    );
-
-    // ============================================================
-    // IMMEDIATE GENERATOR
-    // ============================================================
-    imm_gen u_imm (
-        .instr   (imem_rdata),
-        .imm_sel (imm_sel),
-        .imm_out (imm_out)
-    );
-
-    // ============================================================
-    // ALU
-    // ============================================================
-    alu u_alu (
-        .clk          (clk),
-        .rst_n        (rst_n),
-        .op_sel       (alu_op),
-        .src1         (alu_src1),
-        .src2         (alu_src2),
-        .result       (alu_res),
-        .result_valid (alu_valid)
-    );
-
-    // ============================================================
-    // BRANCH/JUMP UNIT
-    // ============================================================
-    branch_jump_unit u_bju (
-        .pc_curr      (pc_if),
-        .rs1_val      (rs1_val),
-        .imm_i        (imm_out),
-        .imm_b        (imm_out),
-        .imm_j        (imm_out),
-        .is_branch    (is_branch),
-        .is_jal       (is_jal),
-        .is_jalr      (is_jalr),
-        .branch_taken (branch_taken),
-        .redirect_pc  (redirect_pc),
-        .redirect_valid (redirect_valid),
-        .link_pc      (link_pc)
-    );
-
-    // ============================================================
-    // LSU (Load/Store Unit)
-    // ============================================================
-    lsu u_lsu (
-        .clk         (clk),
-        .rst_n       (rst_n),
-        .lsu_valid   (lsu_valid),
-        .is_load     (is_load),
-        .is_store    (is_store),
-        .addr_base   (rs1_val),
-        .addr_offs   (imm_out),
-        .store_data  (rs2_val),
-        .dmem_rdata  (dmem_rdata),
-        .dmem_ready  (dmem_ready),
-        .lsu_done    (lsu_done),
-        .load_result (load_result),
-        .dmem_valid  (dmem_valid),
-        .dmem_we     (dmem_we),
-        .dmem_addr   (dmem_addr),
-        .dmem_wdata  (dmem_wdata)
-    );
-
-    // ============================================================
-    // ACCELERATOR: POPCOUNT8
-    // ============================================================
-    popcount8_unit u_popcount8 (
-        .acc_valid  (acc_ctrl_valid),
-        .acc_op     (acc_op),
-        .acc_src1   (rs1_val),
-        .acc_src2   (rs2_val),
-        .acc_done   (popcount_done),
-        .acc_result (popcount_result),
-        .acc_err    (popcount_err)
-    );
-
-    fp16_classify_unit u_fp16_classify (
-        .acc_valid  (acc_ctrl_valid),
-        .acc_op     (acc_op),
-        .acc_src1   (rs1_val),
-        .acc_src2   (rs2_val),
-        .acc_done   (fp16_classify_done),
-        .acc_result (fp16_classify_result),
-        .acc_err    (fp16_classify_err)
-    );
-
-    fp16_q34_unit u_fp16_q34 (
-        .acc_valid  (acc_ctrl_valid),
-        .acc_op     (acc_op),
-        .acc_src1   (rs1_val),
-        .acc_src2   (rs2_val),
-        .acc_done   (fp16_q34_done),
-        .acc_result (fp16_q34_result),
-        .acc_err    (fp16_q34_err)
-    );
-
-    assign acc_done = popcount_done || fp16_classify_done || fp16_q34_done;
-    assign acc_result = popcount_done ? popcount_result :
-                        fp16_classify_done ? fp16_classify_result :
-                        fp16_q34_result;
-    assign acc_err_unused = popcount_err || fp16_classify_err || fp16_q34_err;
-
-    // ============================================================
-    // WRITEBACK MUX
-    // ============================================================
-    wb_mux u_wb (
-        .wb_sel   (wb_sel),
-        .alu_res  (alu_res),
-        .lsu_res  (load_result),
-        .link_res (link_pc),
-        .acc_res  (acc_result),
-        .wb_data  (wb_data),
-        .wb_valid (wb_valid)
+    debug_snapshot u_debug_snapshot (
+        .clk             (clk),
+        .rst_n           (rst_n),
+        .snapshot_en     (dbg_snapshot_req),
+        .rf_snapshot_bus (active_rf_snapshot_bus),
+        .stage_pc_bus    (active_stage_pc_bus),
+        .stage_instr_bus (active_stage_instr_bus),
+        .hazard_flags    (active_hazard_flags),
+        .snap_valid      (dbg_snap_valid),
+        .snap_rf         (dbg_snap_rf),
+        .snap_stage_pc   (dbg_snap_stage_pc),
+        .snap_stage_instr(dbg_snap_stage_instr),
+        .snap_hazard     (dbg_snap_hazard)
     );
 
 endmodule

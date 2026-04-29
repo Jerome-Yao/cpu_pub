@@ -35,6 +35,7 @@ async def test_reset_values(dut):
     dut.wr_en.value = 0
     dut.wr_addr.value = 0
     dut.wr_data.value = 0
+    dut.bypass_en.value = 0
 
     await reset_dut(dut)
 
@@ -63,6 +64,7 @@ async def test_write_and_readback(dut):
     dut.wr_en.value = 1
     dut.wr_addr.value = wr_addr
     dut.wr_data.value = wr_data
+    dut.bypass_en.value = 0
 
     await RisingEdge(dut.clk)
 
@@ -89,6 +91,7 @@ async def test_x0_write_ignore(dut):
     dut.wr_en.value = 1
     dut.wr_addr.value = 0
     dut.wr_data.value = 0xFFFFFFFF
+    dut.bypass_en.value = 0
 
     await RisingEdge(dut.clk)
     dut.wr_en.value = 0
@@ -116,6 +119,7 @@ async def test_dual_read_ports(dut):
     dut.wr_en.value = 1
     dut.wr_addr.value = wr_addr
     dut.wr_data.value = wr_data
+    dut.bypass_en.value = 0
 
     await RisingEdge(dut.clk)
     dut.wr_en.value = 0
@@ -140,6 +144,7 @@ async def test_back_to_back_writes(dut):
     await reset_dut(dut)
 
     # Write to reg1
+    dut.bypass_en.value = 0
     dut.wr_en.value = 1
     dut.wr_addr.value = 1
     dut.wr_data.value = 0x11111111
@@ -161,3 +166,33 @@ async def test_back_to_back_writes(dut):
         f"Reg1 back-to-back write failed: expected 0x11111111, got 0x{int(dut.rd_data1.value):08X}"
     assert dut.rd_data2.value == 0x22222222, \
         f"Reg2 back-to-back write failed: expected 0x22222222, got 0x{int(dut.rd_data2.value):08X}"
+
+
+@cocotb.test()
+async def test_internal_write_forwarding(dut):
+    """Pipeline support: same-cycle write/read should bypass wr_data on both read ports."""
+    clock = Clock(dut.clk, 10, units="ns")
+    cocotb.start_soon(clock.start())
+
+    await reset_dut(dut)
+
+    dut.bypass_en.value = 1
+    dut.wr_en.value = 1
+    dut.wr_addr.value = 5
+    dut.wr_data.value = 0xDEADBEEF
+    dut.rd_addr1.value = 5
+    dut.rd_addr2.value = 5
+    await Timer(1, units="ns")
+
+    assert dut.rd_data1.value == 0xDEADBEEF, \
+        f"Port1 bypass failed: expected 0xDEADBEEF, got 0x{int(dut.rd_data1.value):08X}"
+    assert dut.rd_data2.value == 0xDEADBEEF, \
+        f"Port2 bypass failed: expected 0xDEADBEEF, got 0x{int(dut.rd_data2.value):08X}"
+
+    dut.wr_addr.value = 0
+    dut.wr_data.value = 0xFFFFFFFF
+    dut.rd_addr1.value = 0
+    await Timer(1, units="ns")
+
+    assert dut.rd_data1.value == 0, \
+        f"x0 should not forward pending writes, got 0x{int(dut.rd_data1.value):08X}"

@@ -33,9 +33,15 @@ module regfile (
     input  wire [4:0]  wr_addr,
     input  wire [31:0] wr_data,
 
+    // Optional internal write-forwarding (for pipeline mode only)
+    input  wire        bypass_en,
+
     // Debug read port (combinational, for testing)
     input  wire [4:0]  dbg_addr,
-    output wire [31:0] dbg_data
+    output wire [31:0] dbg_data,
+
+    // Snapshot bus for debug capture
+    output wire [1023:0] snapshot_bus
 );
 
     // =========================================================================
@@ -68,10 +74,13 @@ module regfile (
     // =========================================================================
     // Read operations are combinational - no waiting for clock edge
     // x0 always reads as 0 regardless of what was "written" to it
+    // Internal write-forwarding allows same-cycle WB->ID RAW bypass
     always @(*) begin
         // Read port 1
         if (rd_addr1 == 5'd0) begin
             rd_data1 = 32'h00000000;  // x0 hardwired to zero
+        end else if (bypass_en && wr_en && (wr_addr != 5'd0) && (rd_addr1 == wr_addr)) begin
+            rd_data1 = wr_data;
         end else begin
             rd_data1 = regs[rd_addr1];
         end
@@ -79,6 +88,8 @@ module regfile (
         // Read port 2
         if (rd_addr2 == 5'd0) begin
             rd_data2 = 32'h00000000;  // x0 hardwired to zero
+        end else if (bypass_en && wr_en && (wr_addr != 5'd0) && (rd_addr2 == wr_addr)) begin
+            rd_data2 = wr_data;
         end else begin
             rd_data2 = regs[rd_addr2];
         end
@@ -89,6 +100,12 @@ module regfile (
     // =========================================================================
     // Separate combinational read for testing - doesn't affect normal reads
     assign dbg_data = (dbg_addr == 5'd0) ? 32'h00000000 : regs[dbg_addr];
+    assign snapshot_bus = {
+        regs[31], regs[30], regs[29], regs[28], regs[27], regs[26], regs[25], regs[24],
+        regs[23], regs[22], regs[21], regs[20], regs[19], regs[18], regs[17], regs[16],
+        regs[15], regs[14], regs[13], regs[12], regs[11], regs[10], regs[9],  regs[8],
+        regs[7],  regs[6],  regs[5],  regs[4],  regs[3],  regs[2],  regs[1],  32'h00000000
+    };
 
     // =========================================================================
     // Assertions
