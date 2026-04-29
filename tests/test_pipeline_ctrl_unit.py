@@ -1,0 +1,113 @@
+import cocotb
+from cocotb.triggers import Timer
+
+
+async def drive(
+    dut,
+    *,
+    hazard_stall_if,
+    hazard_stall_id,
+    hazard_bubble_ex,
+    redirect_valid,
+    debug_halt,
+    debug_step,
+):
+    dut.hazard_stall_if.value = hazard_stall_if
+    dut.hazard_stall_id.value = hazard_stall_id
+    dut.hazard_bubble_ex.value = hazard_bubble_ex
+    dut.redirect_valid.value = redirect_valid
+    dut.debug_halt.value = debug_halt
+    dut.debug_step.value = debug_step
+    await Timer(1, unit="ns")
+    return {
+        "stall_if": int(dut.stall_if.value),
+        "stall_id": int(dut.stall_id.value),
+        "bubble_ex": int(dut.bubble_ex.value),
+        "flush_ifid": int(dut.flush_ifid.value),
+        "flush_idex": int(dut.flush_idex.value),
+        "pipe_run_en": int(dut.pipe_run_en.value),
+    }
+
+
+@cocotb.test()
+async def test_hazard_pass_through(dut):
+    outputs = await drive(
+        dut,
+        hazard_stall_if=1,
+        hazard_stall_id=1,
+        hazard_bubble_ex=1,
+        redirect_valid=0,
+        debug_halt=0,
+        debug_step=0,
+    )
+    assert outputs == {
+        "stall_if": 1,
+        "stall_id": 1,
+        "bubble_ex": 1,
+        "flush_ifid": 0,
+        "flush_idex": 0,
+        "pipe_run_en": 1,
+    }, f"unexpected hazard arbitration outputs: {outputs}"
+
+
+@cocotb.test()
+async def test_redirect_has_highest_priority(dut):
+    outputs = await drive(
+        dut,
+        hazard_stall_if=1,
+        hazard_stall_id=1,
+        hazard_bubble_ex=1,
+        redirect_valid=1,
+        debug_halt=1,
+        debug_step=0,
+    )
+    assert outputs == {
+        "stall_if": 0,
+        "stall_id": 0,
+        "bubble_ex": 0,
+        "flush_ifid": 1,
+        "flush_idex": 1,
+        "pipe_run_en": 1,
+    }, f"unexpected redirect priority outputs: {outputs}"
+
+
+@cocotb.test()
+async def test_debug_halt_blocks_pipeline(dut):
+    outputs = await drive(
+        dut,
+        hazard_stall_if=1,
+        hazard_stall_id=1,
+        hazard_bubble_ex=1,
+        redirect_valid=0,
+        debug_halt=1,
+        debug_step=0,
+    )
+    assert outputs == {
+        "stall_if": 1,
+        "stall_id": 1,
+        "bubble_ex": 0,
+        "flush_ifid": 0,
+        "flush_idex": 0,
+        "pipe_run_en": 0,
+    }, f"unexpected debug halt outputs: {outputs}"
+
+
+@cocotb.test()
+async def test_debug_step_runs_one_cycle_while_halted(dut):
+    outputs = await drive(
+        dut,
+        hazard_stall_if=1,
+        hazard_stall_id=1,
+        hazard_bubble_ex=1,
+        redirect_valid=0,
+        debug_halt=1,
+        debug_step=1,
+    )
+    assert outputs == {
+        "stall_if": 0,
+        "stall_id": 0,
+        "bubble_ex": 0,
+        "flush_ifid": 0,
+        "flush_idex": 0,
+        "pipe_run_en": 1,
+    }, f"unexpected debug step outputs: {outputs}"

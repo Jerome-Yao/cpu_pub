@@ -22,6 +22,13 @@ def check_ctrl(dut, exp_alu_op, exp_reg_write_en, exp_src2_is_imm, exp_ctrl_vali
     assert ctrl_valid == exp_ctrl_valid, f"ctrl_valid: expected {exp_ctrl_valid}, got {ctrl_valid}"
 
 
+def check_acc(dut, exp_acc_valid, exp_acc_op):
+    acc_valid = dut.acc_valid.value
+    acc_op = dut.acc_op.value.integer
+    assert acc_valid == exp_acc_valid, f"acc_valid: expected {exp_acc_valid}, got {acc_valid}"
+    assert acc_op == exp_acc_op, f"acc_op: expected {exp_acc_op}, got {acc_op}"
+
+
 @cocotb.test()
 async def test_and_decode(dut):
     """and: alu_op=4'b0000, reg_write_en=1, src2_is_imm=0, ctrl_valid=1"""
@@ -93,3 +100,14 @@ async def test_invalid_decode(dut):
     await Timer(1, unit="ns")
     ctrl_valid = dut.ctrl_valid.value
     assert ctrl_valid == 0, f"ctrl_valid: expected 0 for invalid opcode, got {ctrl_valid}"
+    check_acc(dut, 0, 0)
+
+
+@cocotb.test()
+async def test_acc_popcount_decode(dut):
+    """custom-0 popcount8: writeback enabled and acc_op extracted from instr[31:28]"""
+    instr = (0b0010 << 28) | (1 << 15) | (2 << 7) | 0x0B
+    dut.instr.value = instr
+    await Timer(1, unit="ns")
+    check_ctrl(dut, 0b0000, 1, 0, 1)
+    check_acc(dut, 1, 0b0010)

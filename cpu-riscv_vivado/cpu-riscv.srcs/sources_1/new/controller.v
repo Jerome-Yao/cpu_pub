@@ -34,10 +34,14 @@ module controller(
     output reg [3:0] alu_op,
     output reg       reg_write_en,
     output reg       src2_is_imm,
-    output reg       ctrl_valid
+    output reg       ctrl_valid,
+    output reg       acc_valid,
+    output reg [3:0] acc_op
 );
 
     always @(*) begin
+        acc_valid = 1'b0;
+        acc_op = 4'b0000;
         case (instr[6:0])
             // R-type
             7'b0110011: begin
@@ -335,6 +339,16 @@ module controller(
                 else begin
                     {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
                 end
+            end
+
+            // Accelerator custom-0 instruction space
+            7'b0001011: begin
+                alu_op = 4'b0000;
+                reg_write_en = 1'b1;
+                src2_is_imm = 1'b0;
+                ctrl_valid = 1'b1;
+                acc_valid = 1'b1;
+                acc_op = instr[31:28];
             end
 
             default: begin

@@ -71,6 +71,8 @@ module cpu_riscv_top (
     wire reg_write_en;
     wire src2_is_imm;
     wire ctrl_valid;
+    wire acc_ctrl_valid;
+    wire [3:0] acc_op;
     wire is_branch;
     wire is_jal;
     wire is_jalr;
@@ -124,6 +126,22 @@ module cpu_riscv_top (
     wire lsu_done;
 
     // ============================================================
+    // ACCELERATOR SIGNALS
+    // ============================================================
+    wire [31:0] acc_result;
+    wire acc_done;
+    wire acc_err_unused;
+    wire [31:0] popcount_result;
+    wire popcount_done;
+    wire popcount_err;
+    wire [31:0] fp16_classify_result;
+    wire fp16_classify_done;
+    wire fp16_classify_err;
+    wire [31:0] fp16_q34_result;
+    wire fp16_q34_done;
+    wire fp16_q34_err;
+
+    // ============================================================
     // WRITEBACK SIGNALS
     // ============================================================
     wire [31:0] wb_data;
@@ -164,12 +182,14 @@ module cpu_riscv_top (
     assign lsu_valid = is_load || is_store;
 
     // Writeback select: 000=alu, 001=lsu, 010=link
-    assign wb_sel = is_load ? 3'b001 :
+    assign wb_sel = acc_ctrl_valid ? 3'b011 :
+                    is_load ? 3'b001 :
                     (is_jal || is_jalr) ? 3'b010 :
                     3'b000;
 
     // Register write enable
-    assign wr_en = reg_write_en && ctrl_valid && dec_valid;
+    assign wr_en = reg_write_en && ctrl_valid && dec_valid &&
+                   (!acc_ctrl_valid || acc_done);
 
     // Writeback data
     assign wr_data = wb_data;
@@ -222,7 +242,9 @@ module cpu_riscv_top (
         .alu_op       (alu_op),
         .reg_write_en (reg_write_en),
         .src2_is_imm  (src2_is_imm),
-        .ctrl_valid   (ctrl_valid)
+        .ctrl_valid   (ctrl_valid),
+        .acc_valid    (acc_ctrl_valid),
+        .acc_op       (acc_op)
     );
 
     // ============================================================
@@ -305,6 +327,45 @@ module cpu_riscv_top (
     );
 
     // ============================================================
+    // ACCELERATOR: POPCOUNT8
+    // ============================================================
+    popcount8_unit u_popcount8 (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (popcount_done),
+        .acc_result (popcount_result),
+        .acc_err    (popcount_err)
+    );
+
+    fp16_classify_unit u_fp16_classify (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_classify_done),
+        .acc_result (fp16_classify_result),
+        .acc_err    (fp16_classify_err)
+    );
+
+    fp16_q34_unit u_fp16_q34 (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_q34_done),
+        .acc_result (fp16_q34_result),
+        .acc_err    (fp16_q34_err)
+    );
+
+    assign acc_done = popcount_done || fp16_classify_done || fp16_q34_done;
+    assign acc_result = popcount_done ? popcount_result :
+                        fp16_classify_done ? fp16_classify_result :
+                        fp16_q34_result;
+    assign acc_err_unused = popcount_err || fp16_classify_err || fp16_q34_err;
+
+    // ============================================================
     // WRITEBACK MUX
     // ============================================================
     wb_mux u_wb (
@@ -312,7 +373,7 @@ module cpu_riscv_top (
         .alu_res  (alu_res),
         .lsu_res  (load_result),
         .link_res (link_pc),
-        .acc_res  (32'b0),  // Not used in M1 baseline
+        .acc_res  (acc_result),
         .wb_data  (wb_data),
         .wb_valid (wb_valid)
     );

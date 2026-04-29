@@ -1,152 +1,268 @@
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-04-29
-**Commit:** 9c2afeb
-**Branch:** 001-integration-testing
+**Updated:** 2026-04-29  
+**Branch:** `001-integration-testing`
 
 ## OVERVIEW
-RISC-V RV32I single-cycle CPU in Verilog. Simulated with cocotb (Icarus/Verilator), tested with pytest-style async tests, managed with uv, speckit workflow for feature development.
+RISC-V RV32I project in Verilog with cocotb-based verification.
+
+Current repository state is no longer "baseline only":
+
+- Single-cycle CPU path is implemented and passing integration tests.
+- ISA accelerator path is implemented for:
+  - `fib_unit`
+  - `popcount8_unit`
+  - `fp16_classify_unit`
+  - `fp16_q34_unit`
+- Pipeline control-side units are implemented and unit-tested:
+  - `hazard_detect_unit`
+  - `forwarding_unit`
+  - `pipeline_ctrl_unit`
+- Debug-side units are implemented and unit-tested:
+  - `debug_ctrl`
+  - `debug_snapshot`
+
+Important architectural fact:
+
+- `cpu_riscv_top.v` is still the **single-cycle core body**, not the final dual-mode top required by the architecture spec.
+- Final `single_cycle_core / pipeline_core / cpu_riscv_top(mode-switch wrapper)` split is **not done yet**.
+
+## CURRENT STATUS
+
+### Implemented RTL modules
+
+Under `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/`:
+
+- `alu.v`
+- `branch_jump_unit.v`
+- `controller.v`
+- `cpu_riscv_top.v`
+- `decode_unit.v`
+- `debug_ctrl.v`
+- `debug_snapshot.v`
+- `fetch_unit.v`
+- `fib_unit.v`
+- `forwarding_unit.v`
+- `fp16_classify_unit.v`
+- `fp16_q34_unit.v`
+- `hazard_detect_unit.v`
+- `imm_gen.v`
+- `lsu.v`
+- `pipeline_ctrl_unit.v`
+- `popcount8_unit.v`
+- `regfile.v`
+- `wb_mux.v`
+
+### Implemented tests
+
+Under `tests/`:
+
+- Integration/core:
+  - `test_cpu_riscv_top.py`
+  - `test_cpu_riscv_top_complex.py`
+  - `test_cpu_accelerators.py`
+- Baseline units:
+  - `test_alu.py`
+  - `test_branch_jump_unit.py`
+  - `test_controller.py`
+  - `test_decode_unit.py`
+  - `test_fetch_unit.py`
+  - `test_imm_gen.py`
+  - `test_lsu.py`
+  - `test_regfile.py`
+  - `test_wb_mux.py`
+- Accelerator units:
+  - `test_fib_unit.py`
+  - `test_popcount8_unit.py`
+  - `test_fp16_classify_unit.py`
+  - `test_fp16_q34_unit.py`
+- Pipeline/debug units:
+  - `test_hazard_detect_unit.py`
+  - `test_forwarding_unit.py`
+  - `test_pipeline_ctrl_unit.py`
+  - `test_debug_ctrl.py`
+  - `test_debug_snapshot.py`
+
+### Verified state
+
+Recent local verification has passed for:
+
+- `uv run python test_runner.py --all`
+
+Interpretation:
+
+- Existing integration tests for the current single-cycle CPU pass.
+- All currently registered unit tests pass.
+- This does **not** mean TOP-001 final architecture is complete.
 
 ## STRUCTURE
-```
+
+```text
 ./
-├── cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/  # All RTL (10 .v files, flat)
-├── tests/                                           # cocotb testbenches (12 .py)
-├── specs/                                           # Speckit output: 001-alu → 011-cpu_riscv_top
-├── docs/ai-workflow/                                # Work packets + architecture spec
-├── docs/cocotb_doc/                                 # cocotb official docs (reference)
-├── .specify/                                        # Speckit templates & workflows
-├── .claude/skills/                                  # 12 speckit skills + vcd-waveform-debug
-├── .github/agents/                                  # Agent definitions (16)
-├── .sisyphus/                                       # Sisyphus plans
-├── test_runner.py                                   # Test orchestration (cocotb_tools.runner)
-├── Makefile                                         # Traditional + modern targets
-└── pyproject.toml                                   # uv: python>=3.13, cocotb>=2.0.1
+├── cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/   # Flat RTL directory
+├── tests/                                            # cocotb testbenches
+├── specs/                                            # speckit outputs
+├── docs/ai-workflow/                                 # packets + architecture spec
+├── test_runner.py                                    # cocotb_tools-based runner
+├── Makefile                                          # convenience targets
+└── pyproject.toml                                    # uv-managed Python env
 ```
 
 ## WHERE TO LOOK
+
 | Task | Location | Notes |
 |------|----------|-------|
-| RTL source | `cpu-riscv_vivado/.../new/*.v` | All 10 modules, flat directory |
-| Test runner | `test_runner.py` | Add new tests to `UNIT_TESTS` or `INTEGRATION_TESTS` dicts |
-| Test files | `tests/test_*.py` | One test file per module |
-| Integration test utils | `tests/cpu_riscv_top_utils.py` | IMEMModel, DMEMModel, encode_*, helpers |
-| Feature specs | `specs/NNN-*/spec.md` | spec.md → plan.md → tasks.md per feature |
-| Work packets (source of truth) | `docs/ai-workflow/modules/*.work-packet.md` | Architect AI contracts |
-| Architecture rules | `docs/ai-workflow/10-architecture-spec.md` | Design constraints |
-| Known risks | `docs/implementation-risk-breakpoints.md` | 10 documented anti-patterns/bugs |
-| Project constitution | `.specify/memory/constitution.md` | 5 core principles |
-| AI bootstrap | `01-agent-bootstrap-prompts.md` | Read on each new chat |
+| RTL source | `cpu-riscv_vivado/.../new/*.v` | Flat Vivado-style source layout |
+| Test runner | `test_runner.py` | Register new unit tests in `UNIT_TESTS`; full-core tests in `INTEGRATION_TESTS` |
+| Shared integration helpers | `tests/cpu_riscv_top_utils.py` | IMEM/DMEM models, encoders, register-read helpers |
+| Architecture source of truth | `docs/ai-workflow/10-architecture-spec.md` | Use this for top-level structure decisions |
+| Work packets | `docs/ai-workflow/modules/*.work-packet.md` | Packet contracts for each module |
+| Static integration risks | `docs/implementation-risk-breakpoints.md` | Useful, but partially outdated; verify against RTL before trusting |
+| Bootstrap instructions | `01-agent-bootstrap-prompts.md` | Read first on each new chat |
 
 ## CODE MAP
 
-### Verilog Module Hierarchy
-```
-cpu_riscv_top (320 lines) — single-cycle core, top-level
-├── fetch_unit (43 lines)      — PC logic, redirect, stall, flush
-├── decode_unit (127 lines)    — Instruction field extraction (opcode, rd/rs, funct3/7, imm_sel)
-├── controller (346 lines)     — Opcode → control signals (alu_op, reg_write_en, src2_is_imm)
-├── regfile (110 lines)        — 32×32 register file, 2R1W, x0 hardwired, debug port
-├── imm_gen (52 lines)         — I/S/B/U/J immediate generation + sign extension
-├── alu (117 lines)            — AND, SLL, SRA (others stubbed)
-├── branch_jump_unit (69 lines) — JAL/JALR target/link calculation, branch evaluation
-├── lsu (134 lines)            — Load/store, address gen, handshake, misaligned detect
-└── wb_mux (41 lines)          — Writeback select: ALU/LSU/link/acc
-```
-All submodules are leaf modules (no further instantiation).
+### Current effective architecture
 
-### Python Test Architecture
-| File | Lines | Tests | Role |
-|------|-------|-------|------|
-| `test_runner.py` | 220 | — | Orchestrator: discover → build → run |
-| `cpu_riscv_top_utils.py` | 380 | — | Shared: IMEMModel, DMEMModel, encode_*, helpers |
-| `test_cpu_riscv_top.py` | 1359 | 35+ | Full CPU integration tests |
-| `test_cpu_riscv_top_complex.py` | 579 | 9 | Complex multi-instruction sequences |
-| `test_alu.py` | 156 | 11 | ALU unit tests |
-| `test_imm_gen.py` | 261 | 15 | Immediate generator unit tests |
-| `test_controller.py` | 95 | 9 | Controller decode tests |
-| `test_decode_unit.py` | 223 | 16 | Decode field extraction tests |
-| `test_fetch_unit.py` | 201 | 8 | PC/redirect/stall tests |
-| `test_branch_jump_unit.py` | 156 | 9 | JAL/JALR/branch tests |
-| `test_lsu.py` | 215 | 9 | Load/store/handshake tests |
-| `test_regfile.py` | 162 | 5 | Register file tests |
-| `test_wb_mux.py` | 154 | 8 | Writeback mux tests |
+Today the runnable CPU path is:
+
+```text
+imem_rdata
+  -> decode_unit
+  -> controller
+  -> imm_gen
+  -> regfile
+  -> alu / branch_jump_unit / lsu / accelerator path
+  -> wb_mux
+  -> regfile writeback
+```
+
+Accelerator path currently works through a uniform interface:
+
+```text
+acc_valid / acc_op / acc_src1 / acc_src2
+  -> popcount8_unit / fp16_classify_unit / fp16_q34_unit / fib_unit
+  -> acc_done / acc_result / acc_err
+  -> wb_mux
+```
+
+### Important architectural boundary
+
+Current `cpu_riscv_top.v`:
+
+- **does instantiate baseline modules**
+- **does include accelerator hookup**
+- **does not yet implement final top-level dual-mode integration**
+
+Target architecture from spec:
+
+```text
+cpu_riscv_top
+  -> single_cycle_core
+  -> pipeline_core
+  -> shared imem/dmem/debug/perf boundary
+```
+
+That split is still pending.
 
 ## CONVENTIONS
 
 ### Verilog
-- Vivado-style flat source directory (no subdirs per module)
-- `timescale 1ns / 1ps` on all files
-- `WAVES` define gated: `$dumpfile` + `$dumpvars` only when `-DWAVES`
-- Module instance prefix: `u_<name>` (e.g., `u_fetch`, `u_alu`)
-- Signal naming: `<meaning>_<stage>` for pipeline signals (e.g., `pc_if`, `dec_valid`)
+
+- `timescale 1ns / 1ps` on all RTL
+- Flat source directory under Vivado project tree
+- Instance prefix style: `u_<name>`
+- Use explicit reset values on sequential state
+- Avoid latch inference in combinational blocks
 
 ### Python / cocotb
-- Test files: `test_<module>.py`, test functions: `test_<description>`
-- `@cocotb.test()` decorator on all async test functions
-- Manual clock generation (1ns ticks) — NOT cocotb Clock helper (except regfile test)
-- `sys.path.insert` for test module discovery (not package imports)
-- Add new tests to `UNIT_TESTS` dict + `INTEGRATION_TESTS` list in `test_runner.py`
 
-### Speckit Workflow
-- Feature cycle: `/speckit.specify → clarify → plan → tasks → implement → analyze`
-- Specs live in `specs/NNN-<short-name>/` with sequential numbering
-- Work packets (`docs/ai-workflow/modules/`) are source of truth for pre-existing modules
-- TDD enforced: write test FIRST, then implement
+- Test filenames: `test_<module>.py`
+- Async tests with `@cocotb.test()`
+- Most tests use manual 1 ns clock stepping
+- Add new unit tests to `UNIT_TESTS` in `test_runner.py`
+- Add new full-core tests to `INTEGRATION_TESTS` in `test_runner.py`
 
-## ANTI-PATTERNS (THIS PROJECT)
+## IMPORTANT FACTS FOR FUTURE AGENTS
 
-From `docs/implementation-risk-breakpoints.md` — 10 known issues:
+### 1. `PROGRESS.md` is outdated
 
-| ID | Issue | Module |
-|----|-------|--------|
-| BP-1 | Controller/Decode overlapping responsibility | controller.v, decode_unit.v |
-| BP-2 | R-type uses imm_out instead of rs2_val | controller.v |
-| BP-3 | ALU opcode mapping incomplete (add/lui/auipc missing) | alu.v |
-| BP-4 | `mode` input declared but unused | cpu_riscv_top.v |
-| BP-5 | dmem_valid vs dmem_req naming inconsistency | lsu.v |
-| BP-6 | load_result driven in both combinational AND sequential blocks | lsu.v |
-| BP-7 | regs array driven in both reset AND write blocks | regfile.v |
-| BP-8 | J-type immediate sign extension broken (high bits = 0) | imm_gen.v |
-| BP-9 | Writeback doesn't gate on alu_valid/lsu_done | cpu_riscv_top.v |
-| BP-10 | PROGRESS.md outdated vs actual implementation | docs/ |
+`docs/ai-workflow/PROGRESS.md` still claims most modules are unimplemented.
+Do **not** use it as the current implementation truth.
+Use RTL + tests + runtime results instead.
 
-**Critical**: BP-6 and BP-7 are multi-driver Verilog violations — synthesis/simulation mismatch.
-**Correctness bugs**: BP-2, BP-8.
+### 2. `Structure.md` is not present in this repository
 
-### Owner Rules (from 00-owner-rules-readonly.md)
-- **NO cross-module interface changes** without Architecture Change Request
-- **NO force-fit patches** in top-level to work around module bugs
-- **NO hidden behavior changes** — must update acceptance criteria
-- Debug code ALLOWED in tests/Verilog, but MUST remove before commit
+Some documents reference `Structure.md`, but the file itself is not currently in the workspace.
+When discussing structure, rely on:
+
+- `docs/ai-workflow/10-architecture-spec.md`
+- `docs/ai-workflow/modules/cpu_riscv_top.work-packet.md`
+- `docs/implementation-risk-breakpoints.md`
+
+### 3. Pipeline/debug units exist, but top integration is incomplete
+
+Implemented:
+
+- `hazard_detect_unit`
+- `forwarding_unit`
+- `pipeline_ctrl_unit`
+- `debug_ctrl`
+- `debug_snapshot`
+
+Not yet completed:
+
+- `pipeline_core`
+- final dual-mode `cpu_riscv_top`
+- shared wrapper integration
+- debug hookup across both core modes
+
+### 4. Current custom ISA assumption
+
+The current accelerator entry uses:
+
+- `custom-0` opcode: `7'b0001011`
+- `acc_op = instr[31:28]`
+
+This is a local implementation decision consistent with the current code and tests.
+It is compatible with the frozen accelerator op map, but the full 32-bit instruction encoding is not explicitly frozen elsewhere in the repo.
+
+## KNOWN RISKS
+
+These are the important current risks, based on current code and recent work:
+
+1. `cpu_riscv_top.v` still plays the role of single-cycle core body, not final mode-switch wrapper.
+2. `controller.v` still decodes from raw `instr[31:0]` instead of consuming fully decoded fields.
+3. `decode_unit.v` still owns `imm_sel`, which does not match the target boundary described in architecture/risk docs.
+4. Dual-mode top integration, inactive-core isolation, and shared wrapper binding are not implemented yet.
+5. Debug modules are unit-tested, but not yet wired into a final top-level dual-mode system.
 
 ## COMMANDS
+
 ```bash
-# Testing
-uv run python test_runner.py                    # Integration tests (default)
-uv run python test_runner.py --all              # All tests (integration + unit)
-uv run python test_runner.py <test_name>        # Specific test
-uv run python test_runner.py --list             # List available tests
-uv run python test_runner.py --sim verilator    # Use Verilator
+# Default integration tests
+uv run python test_runner.py
 
-# Makefile (traditional)
-make test TEST=test_cpu_riscv_top SIM=icarus    # Run specific test
-make cpu_riscv_top_waves                        # Run with VCD waveform dump
-make list_tests                                 # List tests
-make alu controller regfile ...                 # Unit tests per module
+# All registered tests
+uv run python test_runner.py --all
 
-# Dependency management
-uv sync                                          # Install dependencies
-uv add <package>                                 # Add dependency
+# Specific test
+uv run python test_runner.py <test_name>
+
+# List tests
+uv run python test_runner.py --list
+
+# Traditional make targets
+make test TEST=test_cpu_riscv_top SIM=icarus
+make list_tests
 ```
 
-## NOTES
-- cocotb official docs: `docs/cocotb_doc/` — reference for triggers, coroutines, testbench patterns
-- Speckit skills in `.claude/skills/` define the full AI workflow; agent defs in `.github/agents/`
-- `01-agent-bootstrap-prompts.md` contains per-session bootstrap instructions — read first on each new chat
-- sim_build/ directories are generated by cocotb — gitignored, do not commit
-- `results.xml` is generated by test runs — gitignored
-- This project uses `.python-version` for uv; `>=3.13` required
+Windows note for local simulation:
 
-# answer style
-- answer in chinese no matter the user ask in english or chinese, unless the user explicitly ask you to answer in english.
+- `iverilog` may need `C:\iverilog\bin` added to `Path` before running cocotb tests.
+
+## ANSWER STYLE
+
+- 默认使用中文回答。
+- 基于代码、日志和运行结果下结论。
+- 如果某个判断没有直接证据，必须明确标为假设。

@@ -37,8 +37,8 @@ module decode_unit(
         end
         else begin
             case (instr[6:0])
-                // R-type
-                7'b0110011: begin
+                // R-type and accelerator custom-0 using R-type register fields
+                7'b0110011, 7'b0001011: begin
                     dec_valid = 1'b1;
                     opcode   = instr[6:0];
                     rd_idx   = instr[11:7];

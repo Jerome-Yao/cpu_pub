@@ -31,6 +31,9 @@ RTL_SOURCES = [
     RTL_PATH / "branch_jump_unit.v",
     RTL_PATH / "lsu.v",
     RTL_PATH / "wb_mux.v",
+    RTL_PATH / "popcount8_unit.v",
+    RTL_PATH / "fp16_classify_unit.v",
+    RTL_PATH / "fp16_q34_unit.v",
 ]
 
 # Simulators supported
@@ -51,6 +54,7 @@ def get_available_tests():
 INTEGRATION_TESTS = [
     "test_cpu_riscv_top",
     "test_cpu_riscv_top_complex",
+    "test_cpu_accelerators",
 ]
 
 # Unit tests that run against individual modules
@@ -94,6 +98,38 @@ UNIT_TESTS = {
     "test_fib_unit": {
         "hdl_toplevel": "fib_unit",
         "sources": [RTL_PATH / "fib_unit.v"],
+    },
+    "test_popcount8_unit": {
+        "hdl_toplevel": "popcount8_unit",
+        "sources": [RTL_PATH / "popcount8_unit.v"],
+    },
+    "test_fp16_classify_unit": {
+        "hdl_toplevel": "fp16_classify_unit",
+        "sources": [RTL_PATH / "fp16_classify_unit.v"],
+    },
+    "test_fp16_q34_unit": {
+        "hdl_toplevel": "fp16_q34_unit",
+        "sources": [RTL_PATH / "fp16_q34_unit.v"],
+    },
+    "test_hazard_detect_unit": {
+        "hdl_toplevel": "hazard_detect_unit",
+        "sources": [RTL_PATH / "hazard_detect_unit.v"],
+    },
+    "test_forwarding_unit": {
+        "hdl_toplevel": "forwarding_unit",
+        "sources": [RTL_PATH / "forwarding_unit.v"],
+    },
+    "test_pipeline_ctrl_unit": {
+        "hdl_toplevel": "pipeline_ctrl_unit",
+        "sources": [RTL_PATH / "pipeline_ctrl_unit.v"],
+    },
+    "test_debug_ctrl": {
+        "hdl_toplevel": "debug_ctrl",
+        "sources": [RTL_PATH / "debug_ctrl.v"],
+    },
+    "test_debug_snapshot": {
+        "hdl_toplevel": "debug_snapshot",
+        "sources": [RTL_PATH / "debug_snapshot.v"],
     },
 }
 
