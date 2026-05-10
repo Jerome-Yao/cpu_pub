@@ -50,6 +50,7 @@ module regfile (
     // regs[0] is hardwired to 0 - reads always return 0
     // regs[1:31] are general purpose registers
     reg [31:0] regs [1:31];
+    integer i;
 
     // =========================================================================
     // Reset and Write Behavior
@@ -60,7 +61,6 @@ module regfile (
     // Writes to x0 (address 0) are ignored - x0 stays 0
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            integer i;
             for (i = 1; i < 32; i = i + 1) begin
                 regs[i] <= 32'h00000000;
             end

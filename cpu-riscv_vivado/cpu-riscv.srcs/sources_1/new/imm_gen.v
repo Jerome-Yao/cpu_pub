@@ -16,7 +16,10 @@ module imm_gen(
     output reg [31:0] imm_out
 );
 
+    reg [31:0] j_imm;
+
     always @(*) begin
+        j_imm = 32'b0;
         case (imm_sel)
             // I-type: sign-extend instr[31:20]
             3'b000: imm_out = {{20{instr[31]}}, instr[31:20]};
@@ -34,14 +37,12 @@ module imm_gen(
             // imm[20]=instr[31], imm[19:12]=instr[19:12], imm[10:1]=instr[30:21], imm[11]=instr[20], imm[0]=0
             3'b100: begin
                 // Non-contiguous positions require OR of masked explicit shifts
-                reg [31:0] r;
-                r = 32'b0;
-                r[20]    = instr[31];           // bit[20] = instr[31]
-                r[10:1]  = instr[30:21];       // bits[10:1] = instr[30:21]
-                r[11]    = instr[20];           // bit[11] = instr[20]
-                r[19:12] = instr[19:12];       // bits[19:12] = instr[19:12]
-                r[31:21] = {11{r[20]}};        // sign-extend bit[20]
-                imm_out = r;
+                j_imm[20]    = instr[31];           // bit[20] = instr[31]
+                j_imm[10:1]  = instr[30:21];       // bits[10:1] = instr[30:21]
+                j_imm[11]    = instr[20];           // bit[11] = instr[20]
+                j_imm[19:12] = instr[19:12];       // bits[19:12] = instr[19:12]
+                j_imm[31:21] = {11{j_imm[20]}};    // sign-extend bit[20]
+                imm_out = j_imm;
             end
 
             // Invalid: default to zero
