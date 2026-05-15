@@ -54,6 +54,10 @@ module pipeline_core (
     wire        ctrl_stall_id;
     wire        ctrl_bubble_ex;
     wire        ctrl_hold_ex;
+    wire        ctrl_hold_ifid;
+    wire        ctrl_hold_idex;
+    wire        ctrl_hold_exmem;
+    wire        ctrl_hold_memwb;
     wire        ctrl_flush_ifid;
     wire        ctrl_flush_idex;
     wire        pipe_run_en;
@@ -259,6 +263,10 @@ module pipeline_core (
         .stall_id        (ctrl_stall_id),
         .bubble_ex       (ctrl_bubble_ex),
         .hold_ex         (ctrl_hold_ex),
+        .hold_ifid       (ctrl_hold_ifid),
+        .hold_idex       (ctrl_hold_idex),
+        .hold_exmem      (ctrl_hold_exmem),
+        .hold_memwb      (ctrl_hold_memwb),
         .flush_ifid      (ctrl_flush_ifid),
         .flush_idex      (ctrl_flush_idex),
         .pipe_run_en     (pipe_run_en)
@@ -307,7 +315,7 @@ module pipeline_core (
                                 exmem_alu_res;
     assign memwb_forward_data = wb_data;
     assign if_instr_now = imem_rdata;
-    assign retire_valid = pipe_run_en && !ctrl_hold_ex && memwb_valid;
+    assign retire_valid = pipe_run_en && !ctrl_hold_memwb && memwb_valid;
 
     forwarding_unit u_fwd (
         .idex_rs1       (idex_rs1_idx),
@@ -334,6 +342,7 @@ module pipeline_core (
     assign alu_src2_ex = idex_src2_is_imm ? idex_imm_out : ex_rs2_val_fwd;
 
     assign branch_taken_ex =
+        idex_valid &&
         idex_is_branch &&
         (
             (idex_funct3 == 3'b000 && ex_rs1_val_fwd == ex_rs2_val_fwd) ||
@@ -360,9 +369,9 @@ module pipeline_core (
         .imm_i          (idex_imm_out),
         .imm_b          (idex_imm_out),
         .imm_j          (idex_imm_out),
-        .is_branch      (idex_is_branch),
-        .is_jal         (idex_is_jal),
-        .is_jalr        (idex_is_jalr),
+        .is_branch      (idex_valid && idex_is_branch),
+        .is_jal         (idex_valid && idex_is_jal),
+        .is_jalr        (idex_valid && idex_is_jalr),
         .branch_taken   (branch_taken_ex),
         .redirect_pc    (redirect_pc_ex),
         .redirect_valid (redirect_valid_ex),
@@ -472,13 +481,48 @@ module pipeline_core (
     // ============================================================
     // PIPELINE REGISTERS
     // ============================================================
+    wire hold_ifid_local;
+    wire hold_idex_local;
+    wire hold_exmem_local;
+    wire hold_memwb_local;
+
+    assign hold_ifid_local = !pipe_run_en || ctrl_hold_ifid;
+    assign hold_idex_local = !pipe_run_en || ctrl_hold_idex;
+    assign hold_exmem_local = !pipe_run_en || ctrl_hold_exmem;
+    assign hold_memwb_local = !pipe_run_en || ctrl_hold_memwb;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             ifid_valid <= 1'b0;
             ifid_pc <= 32'h0000_0000;
             ifid_instr <= 32'h0000_0013;
+        end else if (!hold_ifid_local) begin
+            if (ctrl_flush_ifid) begin
+                ifid_valid <= 1'b0;
+                ifid_pc <= 32'h0000_0000;
+                ifid_instr <= 32'h0000_0013;
+            end else if (!ctrl_stall_id) begin
+                ifid_valid <= instr_valid_if;
+                ifid_pc <= pc_if;
+                ifid_instr <= imem_rdata;
+            end
+        end
+    end
 
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             idex_valid <= 1'b0;
+        end else if (!hold_idex_local) begin
+            if (ctrl_flush_idex || ctrl_bubble_ex) begin
+                idex_valid <= 1'b0;
+            end else if (!ctrl_stall_id) begin
+                idex_valid <= ifid_valid && dec_valid_id && (ctrl_valid_id || acc_valid_id);
+            end
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             idex_pc <= 32'h0000_0000;
             idex_instr <= 32'h0000_0013;
             idex_rs1_idx <= 5'd0;
@@ -500,121 +544,8 @@ module pipeline_core (
             idex_is_store <= 1'b0;
             idex_is_auipc <= 1'b0;
             idex_wb_sel <= 3'b000;
-
-            exmem_valid <= 1'b0;
-            exmem_pc <= 32'h0000_0000;
-            exmem_instr <= 32'h0000_0013;
-            exmem_rd_idx <= 5'd0;
-            exmem_reg_write_en <= 1'b0;
-            exmem_wb_sel <= 3'b000;
-            exmem_alu_res <= 32'h0000_0000;
-            exmem_acc_result <= 32'h0000_0000;
-            exmem_store_data <= 32'h0000_0000;
-            exmem_link_pc <= 32'h0000_0000;
-            exmem_funct3 <= 3'b000;
-            exmem_is_load <= 1'b0;
-            exmem_is_store <= 1'b0;
-
-            memwb_valid <= 1'b0;
-            memwb_pc <= 32'h0000_0000;
-            memwb_instr <= 32'h0000_0013;
-            memwb_rd_idx <= 5'd0;
-            memwb_reg_write_en <= 1'b0;
-            memwb_wb_sel <= 3'b000;
-            memwb_alu_res <= 32'h0000_0000;
-            memwb_load_result <= 32'h0000_0000;
-            memwb_link_pc <= 32'h0000_0000;
-            memwb_acc_result <= 32'h0000_0000;
-        end else if (!pipe_run_en || ctrl_hold_ex) begin
-            ifid_valid <= ifid_valid;
-            ifid_pc <= ifid_pc;
-            ifid_instr <= ifid_instr;
-
-            idex_valid <= idex_valid;
-            idex_pc <= idex_pc;
-            idex_instr <= idex_instr;
-            idex_rs1_idx <= idex_rs1_idx;
-            idex_rs2_idx <= idex_rs2_idx;
-            idex_rd_idx <= idex_rd_idx;
-            idex_funct3 <= idex_funct3;
-            idex_rs1_val <= idex_rs1_val;
-            idex_rs2_val <= idex_rs2_val;
-            idex_imm_out <= idex_imm_out;
-            idex_alu_op <= idex_alu_op;
-            idex_acc_valid <= idex_acc_valid;
-            idex_acc_op <= idex_acc_op;
-            idex_reg_write_en <= idex_reg_write_en;
-            idex_src2_is_imm <= idex_src2_is_imm;
-            idex_is_branch <= idex_is_branch;
-            idex_is_jal <= idex_is_jal;
-            idex_is_jalr <= idex_is_jalr;
-            idex_is_load <= idex_is_load;
-            idex_is_store <= idex_is_store;
-            idex_is_auipc <= idex_is_auipc;
-            idex_wb_sel <= idex_wb_sel;
-
-            exmem_valid <= exmem_valid;
-            exmem_pc <= exmem_pc;
-            exmem_instr <= exmem_instr;
-            exmem_rd_idx <= exmem_rd_idx;
-            exmem_reg_write_en <= exmem_reg_write_en;
-            exmem_wb_sel <= exmem_wb_sel;
-            exmem_alu_res <= exmem_alu_res;
-            exmem_acc_result <= exmem_acc_result;
-            exmem_store_data <= exmem_store_data;
-            exmem_link_pc <= exmem_link_pc;
-            exmem_funct3 <= exmem_funct3;
-            exmem_is_load <= exmem_is_load;
-            exmem_is_store <= exmem_is_store;
-
-            memwb_valid <= memwb_valid;
-            memwb_pc <= memwb_pc;
-            memwb_instr <= memwb_instr;
-            memwb_rd_idx <= memwb_rd_idx;
-            memwb_reg_write_en <= memwb_reg_write_en;
-            memwb_wb_sel <= memwb_wb_sel;
-            memwb_alu_res <= memwb_alu_res;
-            memwb_load_result <= memwb_load_result;
-            memwb_link_pc <= memwb_link_pc;
-            memwb_acc_result <= memwb_acc_result;
-        end else begin
-            // IF/ID update
-            if (ctrl_flush_ifid) begin
-                ifid_valid <= 1'b0;
-                ifid_pc <= 32'h0000_0000;
-                ifid_instr <= 32'h0000_0013;
-            end else if (!ctrl_stall_id) begin
-                ifid_valid <= instr_valid_if;
-                ifid_pc <= pc_if;
-                ifid_instr <= imem_rdata;
-            end
-
-            // ID/EX update
-            if (ctrl_flush_idex || ctrl_bubble_ex) begin
-                idex_valid <= 1'b0;
-                idex_pc <= 32'h0000_0000;
-                idex_instr <= 32'h0000_0013;
-                idex_rs1_idx <= 5'd0;
-                idex_rs2_idx <= 5'd0;
-                idex_rd_idx <= 5'd0;
-                idex_funct3 <= 3'b000;
-                idex_rs1_val <= 32'h0000_0000;
-                idex_rs2_val <= 32'h0000_0000;
-                idex_imm_out <= 32'h0000_0000;
-                idex_alu_op <= 4'b0000;
-                idex_acc_valid <= 1'b0;
-                idex_acc_op <= 4'b0000;
-                idex_reg_write_en <= 1'b0;
-                idex_src2_is_imm <= 1'b0;
-                idex_is_branch <= 1'b0;
-                idex_is_jal <= 1'b0;
-                idex_is_jalr <= 1'b0;
-                idex_is_load <= 1'b0;
-                idex_is_store <= 1'b0;
-                idex_is_auipc <= 1'b0;
-                idex_wb_sel <= 3'b000;
-            end else if (!ctrl_stall_id) begin
-                idex_valid <= ifid_valid && dec_valid_id && (ctrl_valid_id || acc_valid_id);
+        end else if (!hold_idex_local) begin
+            if (!ctrl_stall_id) begin
                 idex_pc <= ifid_pc;
                 idex_instr <= ifid_instr;
                 idex_rs1_idx <= rs1_idx_id;
@@ -637,8 +568,25 @@ module pipeline_core (
                 idex_is_auipc <= is_auipc_id;
                 idex_wb_sel <= wb_sel_id;
             end
+        end
+    end
 
-            // EX/MEM update
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            exmem_valid <= 1'b0;
+            exmem_pc <= 32'h0000_0000;
+            exmem_instr <= 32'h0000_0013;
+            exmem_rd_idx <= 5'd0;
+            exmem_reg_write_en <= 1'b0;
+            exmem_wb_sel <= 3'b000;
+            exmem_alu_res <= 32'h0000_0000;
+            exmem_acc_result <= 32'h0000_0000;
+            exmem_store_data <= 32'h0000_0000;
+            exmem_link_pc <= 32'h0000_0000;
+            exmem_funct3 <= 3'b000;
+            exmem_is_load <= 1'b0;
+            exmem_is_store <= 1'b0;
+        end else if (!hold_exmem_local) begin
             exmem_valid <= idex_valid;
             exmem_pc <= idex_pc;
             exmem_instr <= idex_instr;
@@ -652,8 +600,22 @@ module pipeline_core (
             exmem_funct3 <= idex_funct3;
             exmem_is_load <= idex_is_load;
             exmem_is_store <= idex_is_store;
+        end
+    end
 
-            // MEM/WB update
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            memwb_valid <= 1'b0;
+            memwb_pc <= 32'h0000_0000;
+            memwb_instr <= 32'h0000_0013;
+            memwb_rd_idx <= 5'd0;
+            memwb_reg_write_en <= 1'b0;
+            memwb_wb_sel <= 3'b000;
+            memwb_alu_res <= 32'h0000_0000;
+            memwb_load_result <= 32'h0000_0000;
+            memwb_link_pc <= 32'h0000_0000;
+            memwb_acc_result <= 32'h0000_0000;
+        end else if (!hold_memwb_local) begin
             memwb_valid <= exmem_valid && (!(exmem_is_load || exmem_is_store) || lsu_done_mem);
             memwb_pc <= exmem_pc;
             memwb_instr <= exmem_instr;

@@ -15,6 +15,10 @@ module pipeline_ctrl_unit (
     output reg  stall_id,
     output reg  bubble_ex,
     output reg  hold_ex,
+    output reg  hold_ifid,
+    output reg  hold_idex,
+    output reg  hold_exmem,
+    output reg  hold_memwb,
     output reg  flush_ifid,
     output reg  flush_idex,
     output reg  pipe_run_en
@@ -25,6 +29,10 @@ module pipeline_ctrl_unit (
         stall_id = 1'b0;
         bubble_ex = 1'b0;
         hold_ex = 1'b0;
+        hold_ifid = 1'b0;
+        hold_idex = 1'b0;
+        hold_exmem = 1'b0;
+        hold_memwb = 1'b0;
         flush_ifid = 1'b0;
         flush_idex = 1'b0;
         pipe_run_en = 1'b1;
@@ -45,6 +53,10 @@ module pipeline_ctrl_unit (
             stall_if = 1'b1;
             stall_id = 1'b1;
             hold_ex = 1'b1;
+            hold_ifid = 1'b1;
+            hold_idex = 1'b1;
+            hold_exmem = 1'b1;
+            hold_memwb = 1'b1;
         end else begin
             stall_if = hazard_stall_if;
             stall_id = hazard_stall_id;
