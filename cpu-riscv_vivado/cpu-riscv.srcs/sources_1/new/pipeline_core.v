@@ -47,9 +47,15 @@ module pipeline_core (
     // FETCH STAGE
     // ============================================================
     wire [31:0] pc_if;
+    wire [31:0] fetch_imem_addr_seq;
     wire        instr_valid_if;
+    wire        redirect_valid_id;
+    wire [31:0] redirect_pc_id;
     wire        redirect_valid_ex;
     wire [31:0] redirect_pc_ex;
+    wire        fetch_redirect_valid;
+    wire [31:0] fetch_redirect_pc;
+    wire [31:0] fetch_next_pc_after_redirect;
     wire        ctrl_stall_if;
     wire        ctrl_stall_id;
     wire        ctrl_bubble_ex;
@@ -60,26 +66,31 @@ module pipeline_core (
     wire        ctrl_hold_memwb;
     wire        ctrl_flush_ifid;
     wire        ctrl_flush_idex;
+    wire        flush_ifid_local;
+    wire        flush_idex_local;
     wire        pipe_run_en;
+    wire        debug_exec_en;
     wire        fib_busy_ex;
     wire        acc_stall_ex;
     wire        mem_stall_mem;
 
     assign imem_valid = 1'b1;
+    assign imem_addr = fetch_redirect_valid ? fetch_redirect_pc : fetch_imem_addr_seq;
     assign dbg_pc = pc_if;
-    assign dbg_halted = ~pipe_run_en;
+    assign debug_exec_en = ~debug_halt || debug_step;
+    assign dbg_halted = ~debug_exec_en;
 
     fetch_unit u_fetch (
         .clk            (clk),
         .rst_n          (rst_n),
         .fetch_en       (1'b1),
-        .redirect_valid (redirect_valid_ex),
-        .redirect_pc    (redirect_pc_ex),
+        .redirect_valid (fetch_redirect_valid),
+        .redirect_pc    (fetch_next_pc_after_redirect),
         .stall_if       (ctrl_stall_if),
         .flush_if       (ctrl_flush_ifid),
         .pc_if          (pc_if),
         .instr_valid_if (instr_valid_if),
-        .imem_addr      (imem_addr)
+        .imem_addr      (fetch_imem_addr_seq)
     );
 
     // ============================================================
@@ -115,6 +126,10 @@ module pipeline_core (
     wire        is_load_id;
     wire        is_store_id;
     wire        is_auipc_id;
+    wire        id_uses_rs1_ex;
+    wire        id_uses_rs2_ex;
+    wire        branch_pred_taken_id;
+    wire        early_redirect_id;
     wire [2:0]  wb_sel_id;
 
     assign is_branch_id = dec_valid_id && (opcode_id == 7'b1100011);
@@ -123,6 +138,23 @@ module pipeline_core (
     assign is_load_id   = dec_valid_id && (opcode_id == 7'b0000011);
     assign is_store_id  = dec_valid_id && (opcode_id == 7'b0100011);
     assign is_auipc_id  = dec_valid_id && (opcode_id == 7'b0010111);
+    assign id_uses_rs1_ex = dec_valid_id &&
+                            ((opcode_id == 7'b0110011) || // R-type ALU
+                             (opcode_id == 7'b0010011) || // I-type ALU
+                             is_load_id ||
+                             is_store_id ||               // address base
+                             is_branch_id ||
+                             is_jalr_id ||
+                             acc_valid_id);
+    assign id_uses_rs2_ex = dec_valid_id &&
+                            ((opcode_id == 7'b0110011) || // R-type ALU
+                             is_branch_id ||
+                             acc_valid_id);
+    assign branch_pred_taken_id = ifid_valid &&
+                                  dec_valid_id &&
+                                  is_branch_id &&
+                                  imm_out_id[31];
+    assign early_redirect_id = branch_pred_taken_id || is_jal_id;
 
     assign wb_sel_id = acc_valid_id ? 3'b011 :
                        is_load_id ? 3'b001 :
@@ -228,6 +260,7 @@ module pipeline_core (
     reg        idex_is_load;
     reg        idex_is_store;
     reg        idex_is_auipc;
+    reg        idex_pred_taken;
     reg [2:0]  idex_wb_sel;
 
     // ============================================================
@@ -241,10 +274,12 @@ module pipeline_core (
         .id_valid       (ifid_valid && dec_valid_id),
         .id_rs1         (rs1_idx_id),
         .id_rs2         (rs2_idx_id),
+        .id_uses_rs1_ex (id_uses_rs1_ex),
+        .id_uses_rs2_ex (id_uses_rs2_ex),
         .ex_valid       (idex_valid),
         .ex_rd          (idex_rd_idx),
         .ex_is_load     (idex_is_load),
-        .redirect_valid (redirect_valid_ex),
+        .redirect_valid (1'b0),
         .stall_if       (hazard_stall_if),
         .stall_id       (hazard_stall_id),
         .bubble_ex      (hazard_bubble_ex)
@@ -256,7 +291,7 @@ module pipeline_core (
         .hazard_bubble_ex(hazard_bubble_ex),
         .acc_stall_ex    (acc_stall_ex),
         .mem_stall_mem   (mem_stall_mem),
-        .redirect_valid  (redirect_valid_ex),
+        .redirect_valid  (1'b0),
         .debug_halt      (debug_halt),
         .debug_step      (debug_step),
         .stall_if        (ctrl_stall_if),
@@ -271,6 +306,20 @@ module pipeline_core (
         .flush_idex      (ctrl_flush_idex),
         .pipe_run_en     (pipe_run_en)
     );
+
+    assign redirect_valid_id = ifid_valid &&
+                               dec_valid_id &&
+                               early_redirect_id &&
+                               !hazard_stall_id &&
+                               !acc_stall_ex &&
+                               !mem_stall_mem &&
+                               debug_exec_en;
+    assign redirect_pc_id = ifid_pc + imm_out_id;
+    assign fetch_redirect_valid = redirect_valid_ex || redirect_valid_id;
+    assign fetch_redirect_pc = redirect_valid_ex ? redirect_pc_ex : redirect_pc_id;
+    assign fetch_next_pc_after_redirect = fetch_redirect_pc + 32'd4;
+    assign flush_ifid_local = ctrl_flush_ifid;
+    assign flush_idex_local = ctrl_flush_idex || redirect_valid_ex;
 
     // ============================================================
     // FORWARDING / EX STAGE
@@ -302,12 +351,18 @@ module pipeline_core (
     wire        fp16_q34_done_ex;
     wire        fp16_q34_err_ex;
     wire        branch_taken_ex;
+    wire        bju_redirect_valid_ex;
+    wire [31:0] bju_redirect_pc_ex;
+    wire        branch_recover_valid_ex;
+    wire [31:0] branch_recover_pc_ex;
     wire [31:0] link_pc_ex;
     wire [31:0] if_instr_now;
     wire        retire_valid;
+    wire [7:0]  hazard_flags_comb;
 
     reg [63:0] perf_cycle_cnt_r;
     reg [63:0] perf_inst_cnt_r;
+    reg [7:0]  hazard_flags_r;
 
     assign exmem_fwd_regwrite = exmem_valid && exmem_reg_write_en && !exmem_is_load;
     assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc :
@@ -315,7 +370,7 @@ module pipeline_core (
                                 exmem_alu_res;
     assign memwb_forward_data = wb_data;
     assign if_instr_now = imem_rdata;
-    assign retire_valid = pipe_run_en && !ctrl_hold_memwb && memwb_valid;
+    assign retire_valid = debug_exec_en && !ctrl_hold_memwb && memwb_valid;
 
     forwarding_unit u_fwd (
         .idex_rs1       (idex_rs1_idx),
@@ -352,6 +407,16 @@ module pipeline_core (
             (idex_funct3 == 3'b110 && ex_rs1_val_fwd < ex_rs2_val_fwd) ||
             (idex_funct3 == 3'b111 && ex_rs1_val_fwd >= ex_rs2_val_fwd)
         );
+    assign branch_recover_valid_ex = idex_valid &&
+                                     idex_is_branch &&
+                                     idex_pred_taken &&
+                                     !branch_taken_ex;
+    assign branch_recover_pc_ex = idex_pc + 32'd4;
+    assign redirect_valid_ex = branch_recover_valid_ex ||
+                               (bju_redirect_valid_ex && !idex_pred_taken);
+    assign redirect_pc_ex = branch_recover_valid_ex ?
+                            branch_recover_pc_ex :
+                            bju_redirect_pc_ex;
 
     alu u_alu (
         .clk          (clk),
@@ -373,8 +438,8 @@ module pipeline_core (
         .is_jal         (idex_valid && idex_is_jal),
         .is_jalr        (idex_valid && idex_is_jalr),
         .branch_taken   (branch_taken_ex),
-        .redirect_pc    (redirect_pc_ex),
-        .redirect_valid (redirect_valid_ex),
+        .redirect_pc    (bju_redirect_pc_ex),
+        .redirect_valid (bju_redirect_valid_ex),
         .link_pc        (link_pc_ex)
     );
 
@@ -411,7 +476,7 @@ module pipeline_core (
     fib_unit u_fib (
         .clk        (clk),
         .rst_n      (rst_n),
-        .run_en     (pipe_run_en || debug_step),
+        .run_en     (debug_exec_en),
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
         .acc_src1   (ex_rs1_val_fwd),
@@ -443,6 +508,7 @@ module pipeline_core (
     reg [31:0] exmem_alu_res;
     reg [31:0] exmem_acc_result;
     reg [31:0] exmem_store_data;
+    reg [4:0]  exmem_store_rs2_idx;
     reg [31:0] exmem_link_pc;
     reg [2:0]  exmem_funct3;
     reg        exmem_is_load;
@@ -452,6 +518,7 @@ module pipeline_core (
     // MEM STAGE
     // ============================================================
     wire [31:0] load_result_mem;
+    wire [31:0] store_data_mem;
     wire        lsu_done_mem;
     wire        lsu_stall_mem;
 
@@ -464,7 +531,7 @@ module pipeline_core (
         .funct3      (exmem_funct3),
         .addr_base   (exmem_alu_res),
         .addr_offs   (32'h0000_0000),
-        .store_data  (exmem_store_data),
+        .store_data  (store_data_mem),
         .dmem_rdata  (dmem_rdata),
         .dmem_ready  (dmem_ready),
         .lsu_done    (lsu_done_mem),
@@ -477,6 +544,12 @@ module pipeline_core (
     );
 
     assign mem_stall_mem = exmem_valid && (exmem_is_load || exmem_is_store) && lsu_stall_mem;
+    assign store_data_mem = (exmem_is_store &&
+                             regfile_wr_en &&
+                             (memwb_rd_idx != 5'd0) &&
+                             (memwb_rd_idx == exmem_store_rs2_idx)) ?
+                            wb_data :
+                            exmem_store_data;
 
     // ============================================================
     // PIPELINE REGISTERS
@@ -486,22 +559,26 @@ module pipeline_core (
     wire hold_exmem_local;
     wire hold_memwb_local;
 
-    assign hold_ifid_local = !pipe_run_en || ctrl_hold_ifid;
-    assign hold_idex_local = !pipe_run_en || ctrl_hold_idex;
-    assign hold_exmem_local = !pipe_run_en || ctrl_hold_exmem;
-    assign hold_memwb_local = !pipe_run_en || ctrl_hold_memwb;
+    assign hold_ifid_local = !debug_exec_en || ctrl_hold_ifid;
+    assign hold_idex_local = !debug_exec_en || ctrl_hold_idex;
+    assign hold_exmem_local = !debug_exec_en || ctrl_hold_exmem;
+    assign hold_memwb_local = !debug_exec_en || ctrl_hold_memwb;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             ifid_valid <= 1'b0;
             ifid_pc <= 32'h0000_0000;
             ifid_instr <= 32'h0000_0013;
+        end else if (fetch_redirect_valid) begin
+            ifid_valid <= instr_valid_if;
+            ifid_pc <= fetch_redirect_pc;
+            ifid_instr <= imem_rdata;
+        end else if (flush_ifid_local) begin
+            ifid_valid <= 1'b0;
+            ifid_pc <= 32'h0000_0000;
+            ifid_instr <= 32'h0000_0013;
         end else if (!hold_ifid_local) begin
-            if (ctrl_flush_ifid) begin
-                ifid_valid <= 1'b0;
-                ifid_pc <= 32'h0000_0000;
-                ifid_instr <= 32'h0000_0013;
-            end else if (!ctrl_stall_id) begin
+            if (!ctrl_stall_id) begin
                 ifid_valid <= instr_valid_if;
                 ifid_pc <= pc_if;
                 ifid_instr <= imem_rdata;
@@ -512,8 +589,10 @@ module pipeline_core (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             idex_valid <= 1'b0;
+        end else if (flush_idex_local) begin
+            idex_valid <= 1'b0;
         end else if (!hold_idex_local) begin
-            if (ctrl_flush_idex || ctrl_bubble_ex) begin
+            if (ctrl_bubble_ex) begin
                 idex_valid <= 1'b0;
             end else if (!ctrl_stall_id) begin
                 idex_valid <= ifid_valid && dec_valid_id && (ctrl_valid_id || acc_valid_id);
@@ -543,6 +622,7 @@ module pipeline_core (
             idex_is_load <= 1'b0;
             idex_is_store <= 1'b0;
             idex_is_auipc <= 1'b0;
+            idex_pred_taken <= 1'b0;
             idex_wb_sel <= 3'b000;
         end else if (!hold_idex_local) begin
             if (!ctrl_stall_id) begin
@@ -566,6 +646,7 @@ module pipeline_core (
                 idex_is_load <= is_load_id;
                 idex_is_store <= is_store_id;
                 idex_is_auipc <= is_auipc_id;
+                idex_pred_taken <= redirect_valid_id;
                 idex_wb_sel <= wb_sel_id;
             end
         end
@@ -582,6 +663,7 @@ module pipeline_core (
             exmem_alu_res <= 32'h0000_0000;
             exmem_acc_result <= 32'h0000_0000;
             exmem_store_data <= 32'h0000_0000;
+            exmem_store_rs2_idx <= 5'd0;
             exmem_link_pc <= 32'h0000_0000;
             exmem_funct3 <= 3'b000;
             exmem_is_load <= 1'b0;
@@ -596,6 +678,7 @@ module pipeline_core (
             exmem_alu_res <= alu_res_ex;
             exmem_acc_result <= acc_result_ex;
             exmem_store_data <= ex_rs2_val_fwd;
+            exmem_store_rs2_idx <= idex_rs2_idx;
             exmem_link_pc <= link_pc_ex;
             exmem_funct3 <= idex_funct3;
             exmem_is_load <= idex_is_load;
@@ -635,16 +718,17 @@ module pipeline_core (
     assign stage_instr_bus = {
         memwb_instr, exmem_instr, idex_instr, ifid_instr, if_instr_now
     };
-    assign hazard_flags = {
+    assign hazard_flags_comb = {
         fib_busy_ex,
         debug_halt,
-        ctrl_flush_idex,
-        ctrl_flush_ifid,
+        flush_idex_local,
+        flush_ifid_local,
         ctrl_bubble_ex,
         mem_stall_mem,
         ctrl_stall_id,
         (ctrl_stall_if || ((fwd_a_sel != 2'b00) || (fwd_b_sel != 2'b00)))
     };
+    assign hazard_flags = hazard_flags_r;
     assign perf_cycle_cnt = perf_cycle_cnt_r;
     assign perf_inst_cnt = perf_inst_cnt_r;
 
@@ -652,8 +736,10 @@ module pipeline_core (
         if (!rst_n) begin
             perf_cycle_cnt_r <= 64'd0;
             perf_inst_cnt_r <= 64'd0;
+            hazard_flags_r <= 8'd0;
         end else begin
-            if (pipe_run_en || debug_step) begin
+            hazard_flags_r <= hazard_flags_comb;
+            if (debug_exec_en) begin
                 perf_cycle_cnt_r <= perf_cycle_cnt_r + 64'd1;
             end
             if (retire_valid) begin

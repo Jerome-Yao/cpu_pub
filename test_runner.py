@@ -11,6 +11,7 @@ Usage:
 import os
 import sys
 import argparse
+import shutil
 from pathlib import Path
 from cocotb_tools.runner import get_runner
 
@@ -42,6 +43,16 @@ RTL_SOURCES = [
     RTL_PATH / "pipeline_ctrl_unit.v",
     RTL_PATH / "debug_ctrl.v",
     RTL_PATH / "debug_snapshot.v",
+]
+
+TOPDEBUG_RTL_SOURCES = [
+    RTL_PATH / "TopDebug.v",
+    RTL_PATH / "instruction_memory.v",
+    RTL_PATH / "data_memory.v",
+    RTL_PATH / "DebugController.v",
+    RTL_PATH / "UartRx.v",
+    RTL_PATH / "UartTx.v",
+    *RTL_SOURCES,
 ]
 
 # Simulators supported
@@ -141,6 +152,18 @@ UNIT_TESTS = {
     "test_debug_snapshot": {
         "hdl_toplevel": "debug_snapshot",
         "sources": [RTL_PATH / "debug_snapshot.v"],
+    },
+    "test_instruction_memory": {
+        "hdl_toplevel": "instruction_memory",
+        "sources": [RTL_PATH / "instruction_memory.v"],
+    },
+    "test_data_memory": {
+        "hdl_toplevel": "data_memory",
+        "sources": [RTL_PATH / "data_memory.v"],
+    },
+    "test_top_debug": {
+        "hdl_toplevel": "TopDebug",
+        "sources": TOPDEBUG_RTL_SOURCES,
     },
     "test_pipeline_core_smoke": {
         "hdl_toplevel": "pipeline_core",
@@ -274,6 +297,11 @@ def run_tests(
             build_dir=unit_build_dir,
             clean=True,
         )
+        if module_name in {"test_instruction_memory", "test_top_debug"}:
+            shutil.copyfile(
+                PROJ_PATH / "assembly" / "batch_test.hex",
+                Path(unit_build_dir) / "batch_test.hex",
+            )
         runner.test(
             hdl_toplevel=config["hdl_toplevel"],
             test_module=module_name,

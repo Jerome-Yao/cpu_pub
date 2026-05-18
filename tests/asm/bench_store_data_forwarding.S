@@ -1,0 +1,22 @@
+# Straight-line store-data forwarding benchmark
+# Completion contract: sw x3, 512(x0)
+
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x2, 256(x0)
+    sw   x2, 260(x0)
+    lw   x3, 260(x0)
+    sw   x3, 512(x0)
+    nop

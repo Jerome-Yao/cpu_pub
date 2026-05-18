@@ -37,17 +37,15 @@ module pipeline_ctrl_unit (
         flush_idex = 1'b0;
         pipe_run_en = 1'b1;
 
+        pipe_run_en = ~debug_halt || debug_step;
+
         if (redirect_valid) begin
             flush_ifid = 1'b1;
             flush_idex = 1'b1;
-            pipe_run_en = 1'b1;
         end else if (debug_halt) begin
-            if (debug_step) begin
-                pipe_run_en = 1'b1;
-            end else begin
+            if (!debug_step) begin
                 stall_if = 1'b1;
                 stall_id = 1'b1;
-                pipe_run_en = 1'b0;
             end
         end else if (acc_stall_ex || mem_stall_mem) begin
             stall_if = 1'b1;

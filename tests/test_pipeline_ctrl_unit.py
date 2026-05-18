@@ -90,7 +90,7 @@ async def test_redirect_has_highest_priority(dut):
         "hold_memwb": 0,
         "flush_ifid": 1,
         "flush_idex": 1,
-        "pipe_run_en": 1,
+        "pipe_run_en": 0,
     }, f"unexpected redirect priority outputs: {outputs}"
 
 

@@ -11,6 +11,7 @@ from cpu_riscv_top_utils import (
     encode_jal,
     encode_lui,
     encode_lw,
+    encode_sw,
     read_reg,
     reset_dut,
     run_program,
@@ -83,6 +84,32 @@ async def test_pipeline_load_use_stall(dut):
     assert await read_reg(dut, 2) == 9
     assert await read_reg(dut, 3) == 10
     assert await read_reg(dut, 4) == 12
+
+
+@cocotb.test()
+async def test_pipeline_load_to_store_data_forwarding(dut):
+    """Store data should forward in MEM without a load-use stall when address is independent."""
+    await reset_pipeline_core(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+    dmem.write(0x1000, 0x55AA1234)
+
+    program = [
+        (0x00, encode_lui(1, 0x00001)),  # x1 = 0x1000
+        (0x04, NOP),
+        (0x08, NOP),
+        (0x0C, encode_lw(2, 1, 0)),      # x2 = MEM[0x1000]
+        (0x10, encode_sw(1, 2, 4)),      # MEM[0x1004] = x2, data forwarded in MEM
+        (0x14, NOP),
+        (0x18, NOP),
+        (0x1C, NOP),
+    ]
+    load_program(imem, program)
+
+    await run_program(dut, imem, dmem, 24)
+
+    assert dmem.read(0x1004) == 0x55AA1234
 
 
 @cocotb.test()

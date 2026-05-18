@@ -1,0 +1,203 @@
+`timescale 1ns / 1ps
+
+module TopDebug (
+    input wire clk,
+    input wire rst_n,
+    input wire mode,
+    input wire uart_rx,
+    output wire uart_tx,
+
+    input wire host_imem_we,
+    input wire [31:0] host_imem_addr,
+    input wire [31:0] host_imem_wdata,
+
+    input wire host_dmem_we,
+    input wire [31:0] host_dmem_addr,
+    input wire [31:0] host_dmem_wdata,
+    output wire [31:0] host_dmem_rdata,
+
+    input wire dbg_pause_req,
+    input wire dbg_step_req,
+    input wire dbg_continue_req,
+    input wire dbg_snapshot_req,
+    input wire [4:0] dbg_reg_addr,
+    output wire [31:0] dbg_reg_data,
+    output wire [31:0] dbg_pc,
+    output wire dbg_halted,
+    output wire dbg_mode,
+    output wire dbg_snap_valid,
+    output wire [1023:0] dbg_snap_rf,
+    output wire [159:0] dbg_snap_stage_pc,
+    output wire [159:0] dbg_snap_stage_instr,
+    output wire [7:0] dbg_snap_hazard,
+    output wire [63:0] perf_cycle_cnt,
+    output wire [63:0] perf_inst_cnt
+);
+
+    wire [31:0] imem_addr;
+    wire [31:0] imem_rdata;
+    wire [31:0] host_imem_rdata;
+    wire imem_valid;
+
+    wire [31:0] dmem_addr;
+    wire [31:0] dmem_wdata;
+    wire [31:0] dmem_rdata;
+    wire dmem_we;
+    wire dmem_valid;
+    wire dmem_ready;
+
+    wire [7:0] uart_rx_data;
+    wire uart_rx_valid;
+    wire [7:0] uart_tx_data;
+    wire uart_tx_start;
+    wire uart_tx_busy;
+
+    wire uart_cpu_halt;
+    wire uart_cpu_step;
+    wire uart_cpu_reset;
+    wire [4:0] uart_dbg_reg_addr;
+    wire uart_inst_dbg_en;
+    wire uart_inst_wr_en;
+    wire [31:0] uart_inst_dbg_addr;
+    wire [31:0] uart_inst_wr_data;
+    wire uart_dmem_dbg_en;
+    wire uart_dmem_wr_en;
+    wire [31:0] uart_dmem_dbg_addr;
+    wire [31:0] uart_dmem_wr_data;
+
+    reg uart_cpu_halt_d;
+    reg uart_cpu_step_d;
+
+    wire uart_pause_req;
+    wire uart_continue_req;
+    wire uart_step_req;
+    wire cpu_rst_n;
+
+    wire effective_host_imem_we;
+    wire [31:0] effective_host_imem_addr;
+    wire [31:0] effective_host_imem_wdata;
+    wire effective_host_dmem_we;
+    wire [31:0] effective_host_dmem_addr;
+    wire [31:0] effective_host_dmem_wdata;
+
+    assign uart_pause_req = uart_cpu_halt & ~uart_cpu_halt_d;
+    assign uart_continue_req = ~uart_cpu_halt & uart_cpu_halt_d;
+    assign uart_step_req = uart_cpu_halt & uart_cpu_step & ~uart_cpu_step_d;
+    assign cpu_rst_n = rst_n & ~uart_cpu_reset;
+
+    assign effective_host_imem_we = uart_inst_dbg_en ? uart_inst_wr_en : host_imem_we;
+    assign effective_host_imem_addr = uart_inst_dbg_en ? uart_inst_dbg_addr : host_imem_addr;
+    assign effective_host_imem_wdata = uart_inst_dbg_en ? uart_inst_wr_data : host_imem_wdata;
+    assign effective_host_dmem_we = uart_dmem_dbg_en ? uart_dmem_wr_en : host_dmem_we;
+    assign effective_host_dmem_addr = uart_dmem_dbg_en ? uart_dmem_dbg_addr : host_dmem_addr;
+    assign effective_host_dmem_wdata = uart_dmem_dbg_en ? uart_dmem_wr_data : host_dmem_wdata;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            uart_cpu_halt_d <= 1'b0;
+            uart_cpu_step_d <= 1'b0;
+        end else begin
+            uart_cpu_halt_d <= uart_cpu_halt;
+            uart_cpu_step_d <= uart_cpu_step;
+        end
+    end
+
+    UartRx u_uart_rx (
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .rx_pin   (uart_rx),
+        .rx_data  (uart_rx_data),
+        .rx_valid (uart_rx_valid)
+    );
+
+    UartTx u_uart_tx (
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .tx_data  (uart_tx_data),
+        .tx_start (uart_tx_start),
+        .tx_busy  (uart_tx_busy),
+        .tx_pin   (uart_tx)
+    );
+
+    DebugController u_debug_controller (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .rx_data       (uart_rx_data),
+        .rx_valid      (uart_rx_valid),
+        .tx_data       (uart_tx_data),
+        .tx_start      (uart_tx_start),
+        .tx_busy       (uart_tx_busy),
+        .cpu_halt      (uart_cpu_halt),
+        .cpu_step      (uart_cpu_step),
+        .cpu_reset     (uart_cpu_reset),
+        .dbg_reg_addr  (uart_dbg_reg_addr),
+        .dbg_reg_data  (dbg_reg_data),
+        .inst_dbg_en   (uart_inst_dbg_en),
+        .inst_wr_en    (uart_inst_wr_en),
+        .inst_dbg_addr (uart_inst_dbg_addr),
+        .inst_wr_data  (uart_inst_wr_data),
+        .inst_rd_data  (host_imem_rdata),
+        .dmem_dbg_en   (uart_dmem_dbg_en),
+        .dmem_wr_en    (uart_dmem_wr_en),
+        .dmem_dbg_addr (uart_dmem_dbg_addr),
+        .dmem_wr_data  (uart_dmem_wr_data),
+        .dmem_rd_data  (host_dmem_rdata),
+        .dbg_pc        (dbg_pc)
+    );
+
+    instruction_memory u_instruction_memory (
+        .clk        (clk),
+        .cpu_addr   (imem_addr),
+        .cpu_rdata  (imem_rdata),
+        .host_we    (effective_host_imem_we),
+        .host_addr  (effective_host_imem_addr),
+        .host_wdata (effective_host_imem_wdata),
+        .host_rdata (host_imem_rdata)
+    );
+
+    data_memory u_data_memory (
+        .clk        (clk),
+        .cpu_valid  (dmem_valid),
+        .cpu_we     (dmem_we),
+        .cpu_addr   (dmem_addr),
+        .cpu_wdata  (dmem_wdata),
+        .cpu_rdata  (dmem_rdata),
+        .cpu_ready  (dmem_ready),
+        .host_we    (effective_host_dmem_we),
+        .host_addr  (effective_host_dmem_addr),
+        .host_wdata (effective_host_dmem_wdata),
+        .host_rdata (host_dmem_rdata)
+    );
+
+    cpu_riscv_top u_cpu_riscv_top (
+        .clk                  (clk),
+        .rst_n                (cpu_rst_n),
+        .mode                 (mode),
+        .imem_addr            (imem_addr),
+        .imem_rdata           (imem_rdata),
+        .imem_valid           (imem_valid),
+        .dmem_addr            (dmem_addr),
+        .dmem_wdata           (dmem_wdata),
+        .dmem_rdata           (dmem_rdata),
+        .dmem_we              (dmem_we),
+        .dmem_valid           (dmem_valid),
+        .dmem_ready           (dmem_ready),
+        .dbg_pause_req        (dbg_pause_req | uart_pause_req),
+        .dbg_step_req         (dbg_step_req | uart_step_req),
+        .dbg_continue_req     (dbg_continue_req | uart_continue_req),
+        .dbg_snapshot_req     (dbg_snapshot_req),
+        .dbg_pc               (dbg_pc),
+        .dbg_halted           (dbg_halted),
+        .dbg_mode             (dbg_mode),
+        .dbg_reg_addr         (uart_dbg_reg_addr),
+        .dbg_reg_data         (dbg_reg_data),
+        .dbg_snap_valid       (dbg_snap_valid),
+        .dbg_snap_rf          (dbg_snap_rf),
+        .dbg_snap_stage_pc    (dbg_snap_stage_pc),
+        .dbg_snap_stage_instr (dbg_snap_stage_instr),
+        .dbg_snap_hazard      (dbg_snap_hazard),
+        .perf_cycle_cnt       (perf_cycle_cnt),
+        .perf_inst_cnt        (perf_inst_cnt)
+    );
+
+endmodule

@@ -73,6 +73,15 @@ async def test_benchmark_arithmetic_loop_modes(dut):
 
 
 @cocotb.test()
+async def test_benchmark_linear_throughput_modes(dut):
+    """Long straight-line benchmark: same result with low branch density."""
+    program = assemble_program("tests/asm/bench_linear_throughput.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=300)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("linear_throughput", single, pipeline)
+
+
+@cocotb.test()
 async def test_benchmark_raw_hazard_loop_modes(dut):
     """RAW-heavy benchmark: same result, pipeline should benefit from forwarding."""
     program = assemble_program("tests/asm/bench_raw_hazard_loop.S")
@@ -93,3 +102,17 @@ async def test_benchmark_load_use_loop_modes(dut):
     )
     assert_mode_equivalence(single, pipeline)
     log_benchmark_result("load_use_loop", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_store_data_forwarding_modes(dut):
+    """Store-data chain benchmark: same result with low branch density and MEM forwarding."""
+    program = assemble_program("tests/asm/bench_store_data_forwarding.S")
+    single, pipeline = await run_modes_for_program(
+        dut,
+        program,
+        dmem_init={DATA_BASE_ADDR: 0x55AA1234},
+        max_cycles=300,
+    )
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("store_data_forwarding", single, pipeline)
