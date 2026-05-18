@@ -40,7 +40,13 @@ module pipeline_core (
 
     // Performance counters
     output wire [63:0]   perf_cycle_cnt,
-    output wire [63:0]   perf_inst_cnt
+    output wire [63:0]   perf_inst_cnt,
+    output wire [63:0]   perf_stall_cnt,
+    output wire [63:0]   perf_load_use_stall_cnt,
+    output wire [63:0]   perf_branch_flush_cnt,
+    output wire [63:0]   perf_mispredict_cnt,
+    output wire [63:0]   perf_forward_exmem_cnt,
+    output wire [63:0]   perf_forward_memwb_cnt
 );
 
     // ============================================================
@@ -362,7 +368,31 @@ module pipeline_core (
 
     reg [63:0] perf_cycle_cnt_r;
     reg [63:0] perf_inst_cnt_r;
+    reg [63:0] perf_stall_cnt_r;
+    reg [63:0] perf_load_use_stall_cnt_r;
+    reg [63:0] perf_branch_flush_cnt_r;
+    reg [63:0] perf_mispredict_cnt_r;
+    reg [63:0] perf_forward_exmem_cnt_r;
+    reg [63:0] perf_forward_memwb_cnt_r;
     reg [7:0]  hazard_flags_r;
+
+    // ============================================================
+    // EX/MEM PIPELINE REGISTER
+    // ============================================================
+    reg        exmem_valid;
+    reg [31:0] exmem_pc;
+    reg [31:0] exmem_instr;
+    reg [4:0]  exmem_rd_idx;
+    reg        exmem_reg_write_en;
+    reg [2:0]  exmem_wb_sel;
+    reg [31:0] exmem_alu_res;
+    reg [31:0] exmem_acc_result;
+    reg [31:0] exmem_store_data;
+    reg [4:0]  exmem_store_rs2_idx;
+    reg [31:0] exmem_link_pc;
+    reg [2:0]  exmem_funct3;
+    reg        exmem_is_load;
+    reg        exmem_is_store;
 
     assign exmem_fwd_regwrite = exmem_valid && exmem_reg_write_en && !exmem_is_load;
     assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc :
@@ -497,24 +527,6 @@ module pipeline_core (
     assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
 
     // ============================================================
-    // EX/MEM PIPELINE REGISTER
-    // ============================================================
-    reg        exmem_valid;
-    reg [31:0] exmem_pc;
-    reg [31:0] exmem_instr;
-    reg [4:0]  exmem_rd_idx;
-    reg        exmem_reg_write_en;
-    reg [2:0]  exmem_wb_sel;
-    reg [31:0] exmem_alu_res;
-    reg [31:0] exmem_acc_result;
-    reg [31:0] exmem_store_data;
-    reg [4:0]  exmem_store_rs2_idx;
-    reg [31:0] exmem_link_pc;
-    reg [2:0]  exmem_funct3;
-    reg        exmem_is_load;
-    reg        exmem_is_store;
-
-    // ============================================================
     // MEM STAGE
     // ============================================================
     wire [31:0] load_result_mem;
@@ -563,6 +575,25 @@ module pipeline_core (
     assign hold_idex_local = !debug_exec_en || ctrl_hold_idex;
     assign hold_exmem_local = !debug_exec_en || ctrl_hold_exmem;
     assign hold_memwb_local = !debug_exec_en || ctrl_hold_memwb;
+
+    wire load_use_stall_event = debug_exec_en && hazard_stall_id;
+    wire stall_event = debug_exec_en && (hazard_stall_id || acc_stall_ex || mem_stall_mem);
+    wire branch_flush_event = debug_exec_en && idex_valid && idex_is_branch && redirect_valid_ex;
+    wire mispredict_event = branch_flush_event;
+    wire exmem_forward_event = debug_exec_en &&
+                               idex_valid &&
+                               !hold_exmem_local &&
+                               ((fwd_a_sel == 2'b10) || (fwd_b_sel == 2'b10));
+    wire memwb_forward_event = debug_exec_en &&
+                               (
+                                   (idex_valid &&
+                                    !hold_exmem_local &&
+                                    ((fwd_a_sel == 2'b01) || (fwd_b_sel == 2'b01))) ||
+                                   (exmem_is_store &&
+                                    regfile_wr_en &&
+                                    (memwb_rd_idx != 5'd0) &&
+                                    (memwb_rd_idx == exmem_store_rs2_idx))
+                               );
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -731,11 +762,23 @@ module pipeline_core (
     assign hazard_flags = hazard_flags_r;
     assign perf_cycle_cnt = perf_cycle_cnt_r;
     assign perf_inst_cnt = perf_inst_cnt_r;
+    assign perf_stall_cnt = perf_stall_cnt_r;
+    assign perf_load_use_stall_cnt = perf_load_use_stall_cnt_r;
+    assign perf_branch_flush_cnt = perf_branch_flush_cnt_r;
+    assign perf_mispredict_cnt = perf_mispredict_cnt_r;
+    assign perf_forward_exmem_cnt = perf_forward_exmem_cnt_r;
+    assign perf_forward_memwb_cnt = perf_forward_memwb_cnt_r;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             perf_cycle_cnt_r <= 64'd0;
             perf_inst_cnt_r <= 64'd0;
+            perf_stall_cnt_r <= 64'd0;
+            perf_load_use_stall_cnt_r <= 64'd0;
+            perf_branch_flush_cnt_r <= 64'd0;
+            perf_mispredict_cnt_r <= 64'd0;
+            perf_forward_exmem_cnt_r <= 64'd0;
+            perf_forward_memwb_cnt_r <= 64'd0;
             hazard_flags_r <= 8'd0;
         end else begin
             hazard_flags_r <= hazard_flags_comb;
@@ -744,6 +787,24 @@ module pipeline_core (
             end
             if (retire_valid) begin
                 perf_inst_cnt_r <= perf_inst_cnt_r + 64'd1;
+            end
+            if (stall_event) begin
+                perf_stall_cnt_r <= perf_stall_cnt_r + 64'd1;
+            end
+            if (load_use_stall_event) begin
+                perf_load_use_stall_cnt_r <= perf_load_use_stall_cnt_r + 64'd1;
+            end
+            if (branch_flush_event) begin
+                perf_branch_flush_cnt_r <= perf_branch_flush_cnt_r + 64'd1;
+            end
+            if (mispredict_event) begin
+                perf_mispredict_cnt_r <= perf_mispredict_cnt_r + 64'd1;
+            end
+            if (exmem_forward_event) begin
+                perf_forward_exmem_cnt_r <= perf_forward_exmem_cnt_r + 64'd1;
+            end
+            if (memwb_forward_event) begin
+                perf_forward_memwb_cnt_r <= perf_forward_memwb_cnt_r + 64'd1;
             end
         end
     end
