@@ -41,3 +41,5 @@ sim_build/
 .claude/
 
 __pycache__/
+
+ooc_core_timing/
