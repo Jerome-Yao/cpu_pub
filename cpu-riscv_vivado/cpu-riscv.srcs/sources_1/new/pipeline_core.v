@@ -360,6 +360,24 @@ module pipeline_core (
     wire        retire_valid;
     wire [7:0]  hazard_flags_comb;
 
+    // ============================================================
+    // EX/MEM PIPELINE REGISTER
+    // ============================================================
+    reg        exmem_valid;
+    reg [31:0] exmem_pc;
+    reg [31:0] exmem_instr;
+    reg [4:0]  exmem_rd_idx;
+    reg        exmem_reg_write_en;
+    reg [2:0]  exmem_wb_sel;
+    reg [31:0] exmem_alu_res;
+    reg [31:0] exmem_acc_result;
+    reg [31:0] exmem_store_data;
+    reg [4:0]  exmem_store_rs2_idx;
+    reg [31:0] exmem_link_pc;
+    reg [2:0]  exmem_funct3;
+    reg        exmem_is_load;
+    reg        exmem_is_store;
+
     reg [63:0] perf_cycle_cnt_r;
     reg [63:0] perf_inst_cnt_r;
     reg [7:0]  hazard_flags_r;
@@ -495,24 +513,6 @@ module pipeline_core (
                            fp16_classify_done_ex ? fp16_classify_result_ex :
                            fp16_q34_result_ex;
     assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
-
-    // ============================================================
-    // EX/MEM PIPELINE REGISTER
-    // ============================================================
-    reg        exmem_valid;
-    reg [31:0] exmem_pc;
-    reg [31:0] exmem_instr;
-    reg [4:0]  exmem_rd_idx;
-    reg        exmem_reg_write_en;
-    reg [2:0]  exmem_wb_sel;
-    reg [31:0] exmem_alu_res;
-    reg [31:0] exmem_acc_result;
-    reg [31:0] exmem_store_data;
-    reg [4:0]  exmem_store_rs2_idx;
-    reg [31:0] exmem_link_pc;
-    reg [2:0]  exmem_funct3;
-    reg        exmem_is_load;
-    reg        exmem_is_store;
 
     // ============================================================
     // MEM STAGE
