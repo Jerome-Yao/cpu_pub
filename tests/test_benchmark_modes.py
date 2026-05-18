@@ -116,3 +116,21 @@ async def test_benchmark_store_data_forwarding_modes(dut):
     )
     assert_mode_equivalence(single, pipeline)
     log_benchmark_result("store_data_forwarding", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_independent_alu_stream_modes(dut):
+    """Independent ALU stream benchmark: branch-free pipeline-friendly workload."""
+    program = assemble_program("tests/asm/bench_independent_alu_stream.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=300)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("independent_alu_stream", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_unrolled_independent_loop_modes(dut):
+    """Unrolled independent loop benchmark: amortize branch overhead across ALU ops."""
+    program = assemble_program("tests/asm/bench_unrolled_independent_loop.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=600)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("unrolled_independent_loop", single, pipeline)

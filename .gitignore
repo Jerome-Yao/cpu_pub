@@ -16,6 +16,7 @@
 *.wdb
 *.vcd
 xsim.dir/
+vivado_reports/
 .DS_Store
 Thumbs.db
 
