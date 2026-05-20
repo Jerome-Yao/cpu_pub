@@ -20,9 +20,11 @@ module data_memory #(
 
     localparam WORD_COUNT = 1 << ADDR_WIDTH;
     (* ram_style = "block" *) reg [31:0] mem [0:WORD_COUNT-1];
+    reg [31:0] host_rdata_r;
     integer idx;
 
     initial begin
+        host_rdata_r = 32'b0;
         for (idx = 0; idx < WORD_COUNT; idx = idx + 1) begin
             mem[idx] = 32'b0;
         end
@@ -30,9 +32,10 @@ module data_memory #(
 
     assign cpu_ready = 1'b1;
     assign cpu_rdata = mem[cpu_addr[ADDR_WIDTH+1:2]];
-    assign host_rdata = mem[host_addr[ADDR_WIDTH+1:2]];
+    assign host_rdata = host_rdata_r;
 
     always @(posedge clk) begin
+        host_rdata_r <= host_we ? host_wdata : mem[host_addr[ADDR_WIDTH+1:2]];
         if (host_we) begin
             mem[host_addr[ADDR_WIDTH+1:2]] <= host_wdata;
         end else if (cpu_valid && cpu_we) begin

@@ -57,11 +57,16 @@ module pipeline_core (
     wire        instr_valid_if;
     wire        redirect_valid_id;
     wire [31:0] redirect_pc_id;
+    wire [31:0] redirect_next_pc_id;
     wire        redirect_valid_ex;
     wire [31:0] redirect_pc_ex;
+    wire [31:0] redirect_next_pc_ex;
+    wire        redirect_valid_ex_raw;
+    wire [31:0] redirect_pc_ex_raw;
+    wire [31:0] redirect_next_pc_ex_raw;
     wire        fetch_redirect_valid;
     wire [31:0] fetch_redirect_pc;
-    wire [31:0] fetch_next_pc_after_redirect;
+    wire [31:0] fetch_redirect_next_pc;
     wire        ctrl_stall_if;
     wire        ctrl_stall_id;
     wire        ctrl_bubble_ex;
@@ -91,7 +96,7 @@ module pipeline_core (
         .rst_n          (rst_n),
         .fetch_en       (1'b1),
         .redirect_valid (fetch_redirect_valid),
-        .redirect_pc    (fetch_next_pc_after_redirect),
+        .redirect_pc    (fetch_redirect_next_pc),
         .stall_if       (ctrl_stall_if),
         .flush_if       (ctrl_flush_ifid),
         .pc_if          (pc_if),
@@ -321,11 +326,15 @@ module pipeline_core (
                                !mem_stall_mem &&
                                debug_exec_en;
     assign redirect_pc_id = ifid_pc + imm_out_id;
+    assign redirect_next_pc_id = redirect_pc_id + 32'd4;
+    assign redirect_valid_ex = redirect_valid_ex_r;
+    assign redirect_pc_ex = redirect_pc_ex_r;
+    assign redirect_next_pc_ex = redirect_next_pc_ex_r;
     assign fetch_redirect_valid = redirect_valid_ex || redirect_valid_id;
     assign fetch_redirect_pc = redirect_valid_ex ? redirect_pc_ex : redirect_pc_id;
-    assign fetch_next_pc_after_redirect = fetch_redirect_pc + 32'd4;
-    assign flush_ifid_local = ctrl_flush_ifid;
-    assign flush_idex_local = ctrl_flush_idex || redirect_valid_ex;
+    assign fetch_redirect_next_pc = redirect_valid_ex ? redirect_next_pc_ex : redirect_next_pc_id;
+    assign flush_ifid_local = ctrl_flush_ifid || redirect_valid_ex_raw;
+    assign flush_idex_local = ctrl_flush_idex || redirect_valid_ex_raw || redirect_valid_ex;
 
     // ============================================================
     // FORWARDING / EX STAGE
@@ -337,6 +346,13 @@ module pipeline_core (
     wire [31:0] memwb_forward_data;
     wire [31:0] ex_rs1_val_fwd;
     wire [31:0] ex_rs2_val_fwd;
+    wire        branch_fwd_active_ex;
+    wire        branch_rs1_exmem_hit;
+    wire        branch_rs1_memwb_hit;
+    wire        branch_rs2_exmem_hit;
+    wire        branch_rs2_memwb_hit;
+    wire [31:0] branch_rs1_val_fwd;
+    wire [31:0] branch_rs2_val_fwd;
     wire [31:0] alu_src1_ex;
     wire [31:0] alu_src2_ex;
     wire [31:0] alu_res_ex;
@@ -393,6 +409,9 @@ module pipeline_core (
     reg [63:0] perf_forward_exmem_cnt_r;
     reg [63:0] perf_forward_memwb_cnt_r;
     reg [7:0]  hazard_flags_r;
+    reg        redirect_valid_ex_r;
+    reg [31:0] redirect_pc_ex_r;
+    reg [31:0] redirect_next_pc_ex_r;
 
     // ============================================================
     // EX/MEM PIPELINE REGISTER
@@ -441,6 +460,32 @@ module pipeline_core (
         (fwd_b_sel == 2'b01) ? memwb_forward_data :
         idex_rs2_val;
 
+    assign branch_fwd_active_ex = idex_valid && (idex_is_branch || idex_is_jalr);
+    assign branch_rs1_exmem_hit = branch_fwd_active_ex &&
+                                  exmem_fwd_regwrite &&
+                                  (exmem_rd_idx != 5'd0) &&
+                                  (exmem_rd_idx == idex_rs1_idx);
+    assign branch_rs1_memwb_hit = branch_fwd_active_ex &&
+                                  regfile_wr_en &&
+                                  (memwb_rd_idx != 5'd0) &&
+                                  (memwb_rd_idx == idex_rs1_idx);
+    assign branch_rs2_exmem_hit = branch_fwd_active_ex &&
+                                  idex_is_branch &&
+                                  exmem_fwd_regwrite &&
+                                  (exmem_rd_idx != 5'd0) &&
+                                  (exmem_rd_idx == idex_rs2_idx);
+    assign branch_rs2_memwb_hit = branch_fwd_active_ex &&
+                                  idex_is_branch &&
+                                  regfile_wr_en &&
+                                  (memwb_rd_idx != 5'd0) &&
+                                  (memwb_rd_idx == idex_rs2_idx);
+    assign branch_rs1_val_fwd = branch_rs1_exmem_hit ? exmem_forward_data :
+                                branch_rs1_memwb_hit ? memwb_forward_data :
+                                idex_rs1_val;
+    assign branch_rs2_val_fwd = branch_rs2_exmem_hit ? exmem_forward_data :
+                                branch_rs2_memwb_hit ? memwb_forward_data :
+                                idex_rs2_val;
+
     assign alu_src1_ex = idex_is_auipc ? idex_pc : ex_rs1_val_fwd;
     assign alu_src2_ex = idex_src2_is_imm ? idex_imm_out : ex_rs2_val_fwd;
 
@@ -448,23 +493,24 @@ module pipeline_core (
         idex_valid &&
         idex_is_branch &&
         (
-            (idex_funct3 == 3'b000 && ex_rs1_val_fwd == ex_rs2_val_fwd) ||
-            (idex_funct3 == 3'b001 && ex_rs1_val_fwd != ex_rs2_val_fwd) ||
-            (idex_funct3 == 3'b100 && $signed(ex_rs1_val_fwd) < $signed(ex_rs2_val_fwd)) ||
-            (idex_funct3 == 3'b101 && $signed(ex_rs1_val_fwd) >= $signed(ex_rs2_val_fwd)) ||
-            (idex_funct3 == 3'b110 && ex_rs1_val_fwd < ex_rs2_val_fwd) ||
-            (idex_funct3 == 3'b111 && ex_rs1_val_fwd >= ex_rs2_val_fwd)
+            (idex_funct3 == 3'b000 && branch_rs1_val_fwd == branch_rs2_val_fwd) ||
+            (idex_funct3 == 3'b001 && branch_rs1_val_fwd != branch_rs2_val_fwd) ||
+            (idex_funct3 == 3'b100 && $signed(branch_rs1_val_fwd) < $signed(branch_rs2_val_fwd)) ||
+            (idex_funct3 == 3'b101 && $signed(branch_rs1_val_fwd) >= $signed(branch_rs2_val_fwd)) ||
+            (idex_funct3 == 3'b110 && branch_rs1_val_fwd < branch_rs2_val_fwd) ||
+            (idex_funct3 == 3'b111 && branch_rs1_val_fwd >= branch_rs2_val_fwd)
         );
     assign branch_recover_valid_ex = idex_valid &&
                                      idex_is_branch &&
                                      idex_pred_taken &&
                                      !branch_taken_ex;
     assign branch_recover_pc_ex = idex_pc + 32'd4;
-    assign redirect_valid_ex = branch_recover_valid_ex ||
-                               (bju_redirect_valid_ex && !idex_pred_taken);
-    assign redirect_pc_ex = branch_recover_valid_ex ?
-                            branch_recover_pc_ex :
-                            bju_redirect_pc_ex;
+    assign redirect_valid_ex_raw = branch_recover_valid_ex ||
+                                   (bju_redirect_valid_ex && !idex_pred_taken);
+    assign redirect_pc_ex_raw = branch_recover_valid_ex ?
+                                branch_recover_pc_ex :
+                                bju_redirect_pc_ex;
+    assign redirect_next_pc_ex_raw = redirect_pc_ex_raw + 32'd4;
 
     alu u_alu (
         .clk          (clk),
@@ -478,7 +524,7 @@ module pipeline_core (
 
     branch_jump_unit u_bju (
         .pc_curr        (idex_pc),
-        .rs1_val        (ex_rs1_val_fwd),
+        .rs1_val        (branch_rs1_val_fwd),
         .imm_i          (idex_imm_out),
         .imm_b          (idex_imm_out),
         .imm_j          (idex_imm_out),
@@ -612,6 +658,18 @@ module pipeline_core (
                                     (memwb_rd_idx != 5'd0) &&
                                     (memwb_rd_idx == exmem_store_rs2_idx))
                                );
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            redirect_valid_ex_r <= 1'b0;
+            redirect_pc_ex_r <= 32'h0000_0000;
+            redirect_next_pc_ex_r <= 32'h0000_0000;
+        end else begin
+            redirect_valid_ex_r <= redirect_valid_ex_raw;
+            redirect_pc_ex_r <= redirect_pc_ex_raw;
+            redirect_next_pc_ex_r <= redirect_next_pc_ex_raw;
+        end
+    end
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

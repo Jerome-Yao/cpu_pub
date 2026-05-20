@@ -13,7 +13,7 @@ async def tick(dut):
 async def test_batch_hex_initialization_and_host_write(dut):
     dut.host_we.value = 0
     dut.cpu_addr.value = 0
-    await Timer(1, unit="ns")
+    await tick(dut)
     assert int(dut.cpu_rdata.value) == 0x10000293
 
     dut.host_addr.value = 0x00000004
@@ -23,5 +23,5 @@ async def test_batch_hex_initialization_and_host_write(dut):
     dut.host_we.value = 0
 
     dut.cpu_addr.value = 0x00000004
-    await Timer(1, unit="ns")
+    await tick(dut)
     assert int(dut.cpu_rdata.value) == 0xDEADBEEF

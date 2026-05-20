@@ -162,8 +162,16 @@ UNIT_TESTS = {
         "sources": [RTL_PATH / "data_memory.v"],
     },
     "test_top_debug": {
+        "hdl_toplevel": "TopDebugHarness",
+        "sources": TOPDEBUG_RTL_SOURCES,
+    },
+    "test_top_debug_uart_serial": {
         "hdl_toplevel": "TopDebug",
         "sources": TOPDEBUG_RTL_SOURCES,
+    },
+    "test_debug_controller_uart": {
+        "hdl_toplevel": "DebugController",
+        "sources": [RTL_PATH / "DebugController.v"],
     },
     "test_pipeline_core_smoke": {
         "hdl_toplevel": "pipeline_core",
@@ -297,7 +305,7 @@ def run_tests(
             build_dir=unit_build_dir,
             clean=True,
         )
-        if module_name in {"test_instruction_memory", "test_top_debug"}:
+        if module_name in {"test_instruction_memory", "test_top_debug", "test_top_debug_uart_serial"}:
             shutil.copyfile(
                 PROJ_PATH / "assembly" / "batch_test.hex",
                 Path(unit_build_dir) / "batch_test.hex",

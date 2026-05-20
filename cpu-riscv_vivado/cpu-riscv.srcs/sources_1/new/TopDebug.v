@@ -5,6 +5,114 @@ module TopDebug (
     input wire rst_n,
     input wire mode,
     input wire uart_rx,
+    output wire uart_tx
+);
+
+    TopDebugSystem u_top_debug_system (
+        .clk                  (clk),
+        .rst_n                (rst_n),
+        .mode                 (mode),
+        .uart_rx              (uart_rx),
+        .uart_tx              (uart_tx),
+        .host_imem_we         (1'b0),
+        .host_imem_addr       (32'b0),
+        .host_imem_wdata      (32'b0),
+        .host_dmem_we         (1'b0),
+        .host_dmem_addr       (32'b0),
+        .host_dmem_wdata      (32'b0),
+        .host_dmem_rdata      (),
+        .dbg_pause_req        (1'b0),
+        .dbg_step_req         (1'b0),
+        .dbg_continue_req     (1'b0),
+        .dbg_snapshot_req     (1'b0),
+        .dbg_reg_addr         (5'b0),
+        .dbg_reg_data         (),
+        .dbg_pc               (),
+        .dbg_halted           (),
+        .dbg_mode             (),
+        .dbg_snap_valid       (),
+        .dbg_snap_rf          (),
+        .dbg_snap_stage_pc    (),
+        .dbg_snap_stage_instr (),
+        .dbg_snap_hazard      (),
+        .perf_cycle_cnt       (),
+        .perf_inst_cnt        ()
+    );
+
+endmodule
+
+module TopDebugHarness (
+    input wire clk,
+    input wire rst_n,
+    input wire mode,
+    input wire uart_rx,
+    output wire uart_tx,
+
+    input wire host_imem_we,
+    input wire [31:0] host_imem_addr,
+    input wire [31:0] host_imem_wdata,
+
+    input wire host_dmem_we,
+    input wire [31:0] host_dmem_addr,
+    input wire [31:0] host_dmem_wdata,
+    output wire [31:0] host_dmem_rdata,
+
+    input wire dbg_pause_req,
+    input wire dbg_step_req,
+    input wire dbg_continue_req,
+    input wire dbg_snapshot_req,
+    input wire [4:0] dbg_reg_addr,
+    output wire [31:0] dbg_reg_data,
+    output wire [31:0] dbg_pc,
+    output wire dbg_halted,
+    output wire dbg_mode,
+    output wire dbg_snap_valid,
+    output wire [1023:0] dbg_snap_rf,
+    output wire [159:0] dbg_snap_stage_pc,
+    output wire [159:0] dbg_snap_stage_instr,
+    output wire [7:0] dbg_snap_hazard,
+    output wire [63:0] perf_cycle_cnt,
+    output wire [63:0] perf_inst_cnt
+);
+
+    TopDebugSystem u_top_debug_system (
+        .clk                  (clk),
+        .rst_n                (rst_n),
+        .mode                 (mode),
+        .uart_rx              (uart_rx),
+        .uart_tx              (uart_tx),
+        .host_imem_we         (host_imem_we),
+        .host_imem_addr       (host_imem_addr),
+        .host_imem_wdata      (host_imem_wdata),
+        .host_dmem_we         (host_dmem_we),
+        .host_dmem_addr       (host_dmem_addr),
+        .host_dmem_wdata      (host_dmem_wdata),
+        .host_dmem_rdata      (host_dmem_rdata),
+        .dbg_pause_req        (dbg_pause_req),
+        .dbg_step_req         (dbg_step_req),
+        .dbg_continue_req     (dbg_continue_req),
+        .dbg_snapshot_req     (dbg_snapshot_req),
+        .dbg_reg_addr         (dbg_reg_addr),
+        .dbg_reg_data         (dbg_reg_data),
+        .dbg_pc               (dbg_pc),
+        .dbg_halted           (dbg_halted),
+        .dbg_mode             (dbg_mode),
+        .dbg_snap_valid       (dbg_snap_valid),
+        .dbg_snap_rf          (dbg_snap_rf),
+        .dbg_snap_stage_pc    (dbg_snap_stage_pc),
+        .dbg_snap_stage_instr (dbg_snap_stage_instr),
+        .dbg_snap_hazard      (dbg_snap_hazard),
+        .perf_cycle_cnt       (perf_cycle_cnt),
+        .perf_inst_cnt        (perf_inst_cnt)
+    );
+
+endmodule
+
+module TopDebugSystem (
+    input wire clk,
+    input wire rst_n,
+    input wire mode,
+    input wire uart_rx,
     output wire uart_tx,
 
     input wire host_imem_we,
@@ -79,6 +187,7 @@ module TopDebug (
     wire effective_host_dmem_we;
     wire [31:0] effective_host_dmem_addr;
     wire [31:0] effective_host_dmem_wdata;
+    wire [4:0] effective_dbg_reg_addr;
 
     assign uart_pause_req = uart_cpu_halt & ~uart_cpu_halt_d;
     assign uart_continue_req = ~uart_cpu_halt & uart_cpu_halt_d;
@@ -91,6 +200,7 @@ module TopDebug (
     assign effective_host_dmem_we = uart_dmem_dbg_en ? uart_dmem_wr_en : host_dmem_we;
     assign effective_host_dmem_addr = uart_dmem_dbg_en ? uart_dmem_dbg_addr : host_dmem_addr;
     assign effective_host_dmem_wdata = uart_dmem_dbg_en ? uart_dmem_wr_data : host_dmem_wdata;
+    assign effective_dbg_reg_addr = (dbg_reg_addr != 5'b0) ? dbg_reg_addr : uart_dbg_reg_addr;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -189,7 +299,7 @@ module TopDebug (
         .dbg_pc               (dbg_pc),
         .dbg_halted           (dbg_halted),
         .dbg_mode             (dbg_mode),
-        .dbg_reg_addr         (uart_dbg_reg_addr),
+        .dbg_reg_addr         (effective_dbg_reg_addr),
         .dbg_reg_data         (dbg_reg_data),
         .dbg_snap_valid       (dbg_snap_valid),
         .dbg_snap_rf          (dbg_snap_rf),

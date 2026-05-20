@@ -29,7 +29,7 @@ async def test_cpu_and_host_accesses(dut):
     await tick(dut)
 
     dut.cpu_we.value = 0
-    await Timer(1, unit="ns")
+    await tick(dut)
     assert int(dut.cpu_rdata.value) == 0x11223344
 
     dut.host_we.value = 1
@@ -37,7 +37,7 @@ async def test_cpu_and_host_accesses(dut):
     dut.host_wdata.value = 0xA5A5A5A5
     await tick(dut)
     dut.host_we.value = 0
-    await Timer(1, unit="ns")
+    await tick(dut)
     assert int(dut.host_rdata.value) == 0xA5A5A5A5
 
 
@@ -54,5 +54,5 @@ async def test_host_write_wins_same_cycle_collision(dut):
     await tick(dut)
     dut.cpu_we.value = 0
     dut.host_we.value = 0
-    await Timer(1, unit="ns")
+    await tick(dut)
     assert int(dut.host_rdata.value) == 0x22222222
