@@ -3,6 +3,11 @@
 //
 // Run with plusargs from Vivado Tcl, for example:
 // set_property xsim.simulate.xsim.more_options {-testplusarg SINGLE_CLK_NS=14.790 -testplusarg PIPE_CLK_NS=11.652} [get_filesets sim_1]
+//
+// End-of-benchmark condition:
+//   The program writes its result to RESULT_ADDR. The testbench records the
+//   active core's cycle counter and multiplies it by the routed timing period
+//   supplied through plusargs.
 
 module tb_cpu_riscv_pipeline_perf_metrics;
 
@@ -38,6 +43,12 @@ module tb_cpu_riscv_pipeline_perf_metrics;
     wire [7:0]    dbg_snap_hazard;
     wire [63:0]   perf_cycle_cnt;
     wire [63:0]   perf_inst_cnt;
+    wire [63:0]   perf_stall_cnt;
+    wire [63:0]   perf_load_use_stall_cnt;
+    wire [63:0]   perf_branch_flush_cnt;
+    wire [63:0]   perf_mispredict_cnt;
+    wire [63:0]   perf_forward_exmem_cnt;
+    wire [63:0]   perf_forward_memwb_cnt;
 
     reg [31:0] imem [0:MEM_WORDS-1];
     reg [31:0] dmem [0:MEM_WORDS-1];
@@ -55,6 +66,18 @@ module tb_cpu_riscv_pipeline_perf_metrics;
     integer pipe_inst;
     integer single_result;
     integer pipe_result;
+    integer single_stall;
+    integer pipe_stall;
+    integer single_load_use_stall;
+    integer pipe_load_use_stall;
+    integer single_branch_flush;
+    integer pipe_branch_flush;
+    integer single_mispredict;
+    integer pipe_mispredict;
+    integer single_forward_exmem;
+    integer pipe_forward_exmem;
+    integer single_forward_memwb;
+    integer pipe_forward_memwb;
 
     cpu_riscv_top dut (
         .clk              (clk),
@@ -84,7 +107,13 @@ module tb_cpu_riscv_pipeline_perf_metrics;
         .dbg_snap_stage_instr(dbg_snap_stage_instr),
         .dbg_snap_hazard  (dbg_snap_hazard),
         .perf_cycle_cnt   (perf_cycle_cnt),
-        .perf_inst_cnt    (perf_inst_cnt)
+        .perf_inst_cnt    (perf_inst_cnt),
+        .perf_stall_cnt   (perf_stall_cnt),
+        .perf_load_use_stall_cnt(perf_load_use_stall_cnt),
+        .perf_branch_flush_cnt(perf_branch_flush_cnt),
+        .perf_mispredict_cnt(perf_mispredict_cnt),
+        .perf_forward_exmem_cnt(perf_forward_exmem_cnt),
+        .perf_forward_memwb_cnt(perf_forward_memwb_cnt)
     );
 
     initial begin
@@ -250,6 +279,12 @@ module tb_cpu_riscv_pipeline_perf_metrics;
         output integer cycles;
         output integer insts;
         output integer result;
+        output integer stalls;
+        output integer load_use_stalls;
+        output integer branch_flushes;
+        output integer mispredicts;
+        output integer forward_exmem;
+        output integer forward_memwb;
         integer timeout;
         begin
             reset_cpu(run_mode);
@@ -269,6 +304,12 @@ module tb_cpu_riscv_pipeline_perf_metrics;
             cycles = perf_cycle_cnt[31:0];
             insts = perf_inst_cnt[31:0];
             result = active_result_value;
+            stalls = perf_stall_cnt[31:0];
+            load_use_stalls = perf_load_use_stall_cnt[31:0];
+            branch_flushes = perf_branch_flush_cnt[31:0];
+            mispredicts = perf_mispredict_cnt[31:0];
+            forward_exmem = perf_forward_exmem_cnt[31:0];
+            forward_memwb = perf_forward_memwb_cnt[31:0];
         end
     endtask
 
@@ -276,6 +317,8 @@ module tb_cpu_riscv_pipeline_perf_metrics;
         input integer bench_id;
         input [255:0] bench_name;
         real cycle_ratio;
+        real single_cpi;
+        real pipe_cpi;
         real single_time_ns;
         real pipe_time_ns;
         real speedup;
@@ -284,10 +327,14 @@ module tb_cpu_riscv_pipeline_perf_metrics;
         real break_even_tpipe;
         begin
             load_benchmark(bench_id);
-            run_one_mode(0, single_cycles, single_inst, single_result);
+            run_one_mode(0, single_cycles, single_inst, single_result,
+                         single_stall, single_load_use_stall, single_branch_flush,
+                         single_mispredict, single_forward_exmem, single_forward_memwb);
 
             load_benchmark(bench_id);
-            run_one_mode(1, pipe_cycles, pipe_inst, pipe_result);
+            run_one_mode(1, pipe_cycles, pipe_inst, pipe_result,
+                         pipe_stall, pipe_load_use_stall, pipe_branch_flush,
+                         pipe_mispredict, pipe_forward_exmem, pipe_forward_memwb);
 
             if (single_result != pipe_result) begin
                 $display("ERROR: %0s result mismatch single=0x%08x pipe=0x%08x",
@@ -296,6 +343,8 @@ module tb_cpu_riscv_pipeline_perf_metrics;
             end
 
             cycle_ratio = 1.0 * single_cycles / pipe_cycles;
+            single_cpi = 1.0 * single_cycles / single_inst;
+            pipe_cpi = 1.0 * pipe_cycles / pipe_inst;
             single_time_ns = single_cycles * single_clk_ns;
             pipe_time_ns = pipe_cycles * pipe_clk_ns;
             speedup = single_time_ns / pipe_time_ns;
@@ -307,12 +356,37 @@ module tb_cpu_riscv_pipeline_perf_metrics;
             $display("BENCH %0s", bench_name);
             $display("  cycles: single=%0d pipeline=%0d single/pipeline=%0.3fx",
                      single_cycles, pipe_cycles, cycle_ratio);
-            $display("  inst:   single=%0d pipeline=%0d", single_inst, pipe_inst);
+            $display("  inst:   single=%0d pipeline=%0d cpi_single=%0.3f cpi_pipeline=%0.3f",
+                     single_inst, pipe_inst, single_cpi, pipe_cpi);
             $display("  result: 0x%08x", single_result);
             $display("  time:   single=%0.3f ns pipeline=%0.3f ns speedup=%0.3fx",
                      single_time_ns, pipe_time_ns, speedup);
             $display("  freq ratio: actual=%0.3fx required=%0.3fx break_even_Tpipe=%0.3f ns",
                      actual_freq_ratio, required_freq_ratio, break_even_tpipe);
+            $display("  stalls: pipeline_total=%0d load_use=%0d branch_flush=%0d mispredict=%0d",
+                     pipe_stall, pipe_load_use_stall, pipe_branch_flush, pipe_mispredict);
+            $display("  forwarding: pipeline_exmem=%0d pipeline_memwb=%0d",
+                     pipe_forward_exmem, pipe_forward_memwb);
+            $display("PERFCSV,%0s,%0d,%0d,%0d,%0d,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0d,%0d,%0d,%0d,%0d,%0d,0x%08x",
+                     bench_name,
+                     single_cycles,
+                     pipe_cycles,
+                     single_inst,
+                     pipe_inst,
+                     single_cpi,
+                     pipe_cpi,
+                     single_time_ns,
+                     pipe_time_ns,
+                     speedup,
+                     required_freq_ratio,
+                     actual_freq_ratio,
+                     pipe_stall,
+                     pipe_load_use_stall,
+                     pipe_branch_flush,
+                     pipe_mispredict,
+                     pipe_forward_exmem,
+                     pipe_forward_memwb,
+                     single_result);
         end
     endtask
 
@@ -341,6 +415,7 @@ module tb_cpu_riscv_pipeline_perf_metrics;
 
         $display("PERF timing inputs: SINGLE_CLK_NS=%0.3f PIPE_CLK_NS=%0.3f",
                  single_clk_ns, pipe_clk_ns);
+        $display("PERFCSV_HEADER,bench,single_cycles,pipeline_cycles,single_inst,pipeline_inst,single_cpi,pipeline_cpi,single_time_ns,pipeline_time_ns,speedup,required_freq_ratio,actual_freq_ratio,pipeline_stall,pipeline_load_use_stall,pipeline_branch_flush,pipeline_mispredict,pipeline_forward_exmem,pipeline_forward_memwb,result");
 
         run_benchmark_pair(0, "arithmetic_loop");
         run_benchmark_pair(1, "raw_hazard_loop");

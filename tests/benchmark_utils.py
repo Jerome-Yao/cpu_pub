@@ -16,8 +16,21 @@ class BenchmarkResult:
     cycles: int
     perf_cycles: int
     perf_insts: int
+    perf_stalls: int
+    perf_load_use_stalls: int
+    perf_branch_flushes: int
+    perf_mispredicts: int
+    perf_forward_exmem: int
+    perf_forward_memwb: int
     result_value: int
     result_addr: int
+
+
+def read_counter(dut, name: str) -> int:
+    try:
+        return int(getattr(dut, name).value)
+    except (AttributeError, ValueError):
+        return 0
 
 
 def load_program(imem: IMEMModel, program: list[tuple[int, int]]):
@@ -74,6 +87,12 @@ async def run_benchmark(
                 cycles=cycle,
                 perf_cycles=perf_cycles,
                 perf_insts=perf_insts,
+                perf_stalls=read_counter(dut, "perf_stall_cnt"),
+                perf_load_use_stalls=read_counter(dut, "perf_load_use_stall_cnt"),
+                perf_branch_flushes=read_counter(dut, "perf_branch_flush_cnt"),
+                perf_mispredicts=read_counter(dut, "perf_mispredict_cnt"),
+                perf_forward_exmem=read_counter(dut, "perf_forward_exmem_cnt"),
+                perf_forward_memwb=read_counter(dut, "perf_forward_memwb_cnt"),
                 result_value=result_value,
                 result_addr=RESULT_ADDR,
             )

@@ -47,7 +47,13 @@ module cpu_riscv_top (
 
     // Performance counters
     output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt
+    output wire [63:0] perf_inst_cnt,
+    output wire [63:0] perf_stall_cnt,
+    output wire [63:0] perf_load_use_stall_cnt,
+    output wire [63:0] perf_branch_flush_cnt,
+    output wire [63:0] perf_mispredict_cnt,
+    output wire [63:0] perf_forward_exmem_cnt,
+    output wire [63:0] perf_forward_memwb_cnt
 );
 
 `ifdef WAVES
@@ -156,6 +162,12 @@ module cpu_riscv_top (
     wire [7:0]    pipe_hazard_flags;
     wire [63:0]   pipe_perf_cycle_cnt;
     wire [63:0]   pipe_perf_inst_cnt;
+    wire [63:0]   pipe_perf_stall_cnt;
+    wire [63:0]   pipe_perf_load_use_stall_cnt;
+    wire [63:0]   pipe_perf_branch_flush_cnt;
+    wire [63:0]   pipe_perf_mispredict_cnt;
+    wire [63:0]   pipe_perf_forward_exmem_cnt;
+    wire [63:0]   pipe_perf_forward_memwb_cnt;
 
     pipeline_core u_pipeline_core (
         .clk            (clk),
@@ -180,7 +192,13 @@ module cpu_riscv_top (
         .stage_instr_bus(pipe_stage_instr_bus),
         .hazard_flags   (pipe_hazard_flags),
         .perf_cycle_cnt (pipe_perf_cycle_cnt),
-        .perf_inst_cnt  (pipe_perf_inst_cnt)
+        .perf_inst_cnt  (pipe_perf_inst_cnt),
+        .perf_stall_cnt (pipe_perf_stall_cnt),
+        .perf_load_use_stall_cnt(pipe_perf_load_use_stall_cnt),
+        .perf_branch_flush_cnt(pipe_perf_branch_flush_cnt),
+        .perf_mispredict_cnt(pipe_perf_mispredict_cnt),
+        .perf_forward_exmem_cnt(pipe_perf_forward_exmem_cnt),
+        .perf_forward_memwb_cnt(pipe_perf_forward_memwb_cnt)
     );
 
     // ============================================================
@@ -197,6 +215,12 @@ module cpu_riscv_top (
     assign dbg_reg_data = mode_latched ? pipe_dbg_reg_data : sc_dbg_reg_data;
     assign perf_cycle_cnt = mode_latched ? pipe_perf_cycle_cnt : sc_perf_cycle_cnt;
     assign perf_inst_cnt = mode_latched ? pipe_perf_inst_cnt : sc_perf_inst_cnt;
+    assign perf_stall_cnt = mode_latched ? pipe_perf_stall_cnt : 64'd0;
+    assign perf_load_use_stall_cnt = mode_latched ? pipe_perf_load_use_stall_cnt : 64'd0;
+    assign perf_branch_flush_cnt = mode_latched ? pipe_perf_branch_flush_cnt : 64'd0;
+    assign perf_mispredict_cnt = mode_latched ? pipe_perf_mispredict_cnt : 64'd0;
+    assign perf_forward_exmem_cnt = mode_latched ? pipe_perf_forward_exmem_cnt : 64'd0;
+    assign perf_forward_memwb_cnt = mode_latched ? pipe_perf_forward_memwb_cnt : 64'd0;
 
     wire [1023:0] active_rf_snapshot_bus;
     wire [159:0]  active_stage_pc_bus;
