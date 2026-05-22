@@ -47,6 +47,7 @@ RTL_SOURCES = [
     RTL_PATH / "pipeline_ctrl_unit.v",
     RTL_PATH / "debug_ctrl.v",
     RTL_PATH / "debug_snapshot.v",
+    RTL_PATH / "ps2_rx.v",
 ]
 
 TOPDEBUG_RTL_SOURCES = [
@@ -83,6 +84,7 @@ INTEGRATION_TESTS = [
     "test_benchmark_modes",
     "test_cpu_m_extension",
     "test_cpu_ecall",
+    "test_cpu_riscv_top_mmio",
 ]
 
 # Unit tests that run against individual modules
@@ -194,6 +196,10 @@ UNIT_TESTS = {
     "test_debug_controller_uart": {
         "hdl_toplevel": "DebugController",
         "sources": [RTL_PATH / "DebugController.v"],
+    },
+    "test_ps2_rx": {
+        "hdl_toplevel": "ps2_rx",
+        "sources": [RTL_PATH / "ps2_rx.v"],
     },
     "test_pipeline_core_smoke": {
         "hdl_toplevel": "pipeline_core",

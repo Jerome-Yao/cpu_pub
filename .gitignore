@@ -43,6 +43,6 @@ sim_build/
 __pycache__/
 ooc_core_timing/
 perf_compare/
-
 cpu-project/
 tmp/
+.sisyphu*

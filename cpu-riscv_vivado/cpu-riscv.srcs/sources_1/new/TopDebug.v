@@ -5,7 +5,11 @@ module TopDebug (
     input wire rst_n,
     input wire mode,
     input wire uart_rx,
-    output wire uart_tx
+    output wire uart_tx,
+
+    input wire ps2_clk,
+    input wire ps2_data,
+    output wire [5:0] led
 );
 
     reg [1:0] clk_div;
@@ -28,6 +32,9 @@ module TopDebug (
         .mode                 (mode),
         .uart_rx              (uart_rx),
         .uart_tx              (uart_tx),
+        .ps2_clk              (ps2_clk),
+        .ps2_data             (ps2_data),
+        .led                  (led),
         .host_imem_we         (1'b0),
         .host_imem_addr       (32'b0),
         .host_imem_wdata      (32'b0),
@@ -62,6 +69,10 @@ module TopDebugHarness (
     input wire uart_rx,
     output wire uart_tx,
 
+    input wire ps2_clk,
+    input wire ps2_data,
+    output wire [5:0] led,
+
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
     input wire [31:0] host_imem_wdata,
@@ -95,6 +106,9 @@ module TopDebugHarness (
         .mode                 (mode),
         .uart_rx              (uart_rx),
         .uart_tx              (uart_tx),
+        .ps2_clk              (ps2_clk),
+        .ps2_data             (ps2_data),
+        .led                  (led),
         .host_imem_we         (host_imem_we),
         .host_imem_addr       (host_imem_addr),
         .host_imem_wdata      (host_imem_wdata),
@@ -130,6 +144,10 @@ module TopDebugSystem #(
     input wire mode,
     input wire uart_rx,
     output wire uart_tx,
+
+    input wire ps2_clk,
+    input wire ps2_data,
+    output wire [5:0] led,
 
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
@@ -329,6 +347,9 @@ module TopDebugSystem #(
         .clk                  (clk),
         .rst_n                (cpu_rst_n),
         .mode                 (mode),
+        .ps2_clk              (ps2_clk),
+        .ps2_data             (ps2_data),
+        .led                  (led),
         .imem_addr            (imem_addr),
         .imem_rdata           (imem_rdata),
         .imem_valid           (imem_valid),
