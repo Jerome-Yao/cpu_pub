@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module instruction_memory #(
-    parameter ADDR_WIDTH = 12,
+    parameter ADDR_WIDTH = 8,
     parameter HEX_FILE = "batch_test.mem"
 ) (
     input wire clk,

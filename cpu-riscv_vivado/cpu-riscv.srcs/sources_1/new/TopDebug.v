@@ -8,8 +8,22 @@ module TopDebug (
     output wire uart_tx
 );
 
-    TopDebugSystem u_top_debug_system (
-        .clk                  (clk),
+    reg [1:0] clk_div;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            clk_div <= 2'b00;
+        end else begin
+            clk_div <= clk_div + 2'b01;
+        end
+    end
+
+    wire logic_clk = clk_div[1];
+
+    TopDebugSystem #(
+        .CLK_FREQ             (25_000_000)
+    ) u_top_debug_system (
+        .clk                  (logic_clk),
         .rst_n                (rst_n),
         .mode                 (mode),
         .uart_rx              (uart_rx),
@@ -108,7 +122,9 @@ module TopDebugHarness (
 
 endmodule
 
-module TopDebugSystem (
+module TopDebugSystem #(
+    parameter CLK_FREQ = 100_000_000
+) (
     input wire clk,
     input wire rst_n,
     input wire mode,
@@ -212,7 +228,9 @@ module TopDebugSystem (
         end
     end
 
-    UartRx u_uart_rx (
+    UartRx #(
+        .CLK_FREQ (CLK_FREQ)
+    ) u_uart_rx (
         .clk      (clk),
         .rst_n    (rst_n),
         .rx_pin   (uart_rx),
@@ -220,7 +238,9 @@ module TopDebugSystem (
         .rx_valid (uart_rx_valid)
     );
 
-    UartTx u_uart_tx (
+    UartTx #(
+        .CLK_FREQ (CLK_FREQ)
+    ) u_uart_tx (
         .clk      (clk),
         .rst_n    (rst_n),
         .tx_data  (uart_tx_data),
