@@ -23,6 +23,7 @@ import argparse
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 
 try:
@@ -39,6 +40,8 @@ CASE_ID = TEST_BASE + 0x0
 OPERAND1 = TEST_BASE + 0x4
 OPERAND2 = TEST_BASE + 0x8
 RESULT = TEST_BASE + 0xC
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BATCH_MEM = REPO_ROOT / "cpu-riscv_vivado" / "cpu-riscv.srcs" / "sources_1" / "new" / "batch_test.mem"
 
 
 # Confirmed from DebugController.v.
@@ -47,6 +50,7 @@ CMD_RESET = 0x01
 CMD_RUN = 0x02
 CMD_HALT = 0x03
 CMD_READ_DMEM = 0x24
+CMD_WRITE_INST = 0x40
 CMD_WRITE_DMEM = 0x41
 
 RESP_PONG = 0x80
@@ -173,6 +177,10 @@ class DebugUartClient:
         payload = self._word(address) + self._word(value)
         self._expect_ack(CMD_WRITE_DMEM, payload, stage="write_dmem_ack_error")
 
+    def write_inst(self, address: int, value: int) -> None:
+        payload = self._word(address) + self._word(value)
+        self._expect_ack(CMD_WRITE_INST, payload, stage="write_inst_ack_error")
+
     def _expect_ack(self, cmd: int, payload: bytes = b"", stage: str = "ack_error") -> None:
         response = self._command(cmd, payload)
         if response != bytes([RESP_ACK]):
@@ -198,6 +206,19 @@ def run_case(client: DebugUartClient, case: BatchCase, run_ms: float) -> bool:
         f"expected=0x{case.expected & 0xFFFFFFFF:08X} actual=0x{actual:08X}"
     )
     return passed
+
+
+def load_instruction_mem(client: DebugUartClient, path: Path) -> int:
+    words = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        words.append(int(text, 16))
+
+    for idx, word in enumerate(words):
+        client.write_inst(idx * 4, word)
+    return len(words)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -243,6 +264,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         choices=sorted({case.case_id for case in CASES}),
         help="Run only selected case id. May be passed multiple times.",
     )
+    parser.add_argument(
+        "--program",
+        type=Path,
+        default=DEFAULT_BATCH_MEM,
+        help="Instruction memory hex/mem file to load before running cases.",
+    )
+    parser.add_argument(
+        "--no-load-program",
+        action="store_true",
+        help="Do not write the batch program into IMEM before running cases.",
+    )
     return parser.parse_args(argv)
 
 
@@ -257,16 +289,21 @@ def main(argv: list[str]) -> int:
         f"CASE_ID=0x{CASE_ID:08X} OPERAND1=0x{OPERAND1:08X} "
         f"OPERAND2=0x{OPERAND2:08X} RESULT=0x{RESULT:08X}"
     )
-    print("protocol_gaps: no commit/cycle/instret/status/run-n-cycles UART command")
+    print("protocol_gaps: no commit trace or run-n-cycles UART command; batch runner compares RESULT only")
 
     client = DebugUartClient(args.port, args.baud, args.timeout)
     try:
         client.ping()
         print("PASS ping")
+        client.halt()
+        print("PASS halt")
+        if not args.no_load_program:
+            loaded_words = load_instruction_mem(client, args.program)
+            print(f"PASS load_program words={loaded_words} path={args.program}")
         client.reset()
         print("PASS reset")
         client.halt()
-        print("PASS halt")
+        print("PASS halt_after_reset")
 
         all_passed = True
         for case in selected:

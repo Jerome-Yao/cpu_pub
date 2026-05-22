@@ -21,6 +21,9 @@ async def reset_dut(dut):
     dut.dbg_reg_data.value = 0
     dut.inst_rd_data.value = 0
     dut.dmem_rd_data.value = 0
+    dut.perf_cycle_data.value = 0
+    dut.perf_inst_data.value = 0
+    dut.status_data.value = 0
     dut.dbg_pc.value = 0
     dut.rst_n.value = 0
     for _ in range(3):
@@ -89,6 +92,13 @@ async def test_ping_halt_run_step_and_reads(dut):
     dut.dbg_reg_data.value = 0x12345678
     assert bytes_to_word(await send_command(dut, 0x21, [5], response_len=5)) == 0x12345678
     assert int(dut.dbg_reg_addr.value) == 5
+
+    dut.perf_cycle_data.value = 0x00000123
+    dut.perf_inst_data.value = 0x00000045
+    dut.status_data.value = 0x00000001
+    assert bytes_to_word(await send_command(dut, 0x25, response_len=5)) == 0x00000123
+    assert bytes_to_word(await send_command(dut, 0x26, response_len=5)) == 0x00000045
+    assert bytes_to_word(await send_command(dut, 0x27, response_len=5)) == 0x00000001
 
     assert await send_command(dut, 0x02) == [RESP_ACK]
     assert int(dut.cpu_halt.value) == 0

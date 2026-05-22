@@ -39,6 +39,11 @@ module DebugController (
     output reg  [31:0] dmem_wr_data,   // write data
     input [31:0] dmem_rd_data,   // read data
 
+    // Debug: performance/status read
+    input [31:0] perf_cycle_data,
+    input [31:0] perf_inst_data,
+    input [31:0] status_data,
+
     // Debug: PC
     input [31:0] dbg_pc
 );
@@ -55,6 +60,9 @@ module DebugController (
     localparam CMD_READ_PC    = 8'h22;
     localparam CMD_READ_INST  = 8'h23;
     localparam CMD_READ_DMEM  = 8'h24;
+    localparam CMD_READ_PERF_CYCLE = 8'h25;
+    localparam CMD_READ_PERF_INST  = 8'h26;
+    localparam CMD_READ_STATUS     = 8'h27;
     localparam CMD_WRITE_INST = 8'h40;
     localparam CMD_WRITE_DMEM = 8'h41;
 
@@ -107,6 +115,9 @@ module DebugController (
                 CMD_READ_PC:    cmd_payload_len = 0;
                 CMD_READ_INST:  cmd_payload_len = 4;  // addr[4B]
                 CMD_READ_DMEM:  cmd_payload_len = 4;  // addr[4B]
+                CMD_READ_PERF_CYCLE: cmd_payload_len = 0;
+                CMD_READ_PERF_INST:  cmd_payload_len = 0;
+                CMD_READ_STATUS:     cmd_payload_len = 0;
                 CMD_WRITE_INST: cmd_payload_len = 8;  // addr[4B] + data[4B]
                 CMD_WRITE_DMEM: cmd_payload_len = 8;  // addr[4B] + data[4B]
                 default:        cmd_payload_len = 0;
@@ -246,6 +257,39 @@ module DebugController (
                             resp_buf[2] <= dbg_pc[23:16];
                             resp_buf[3] <= dbg_pc[15:8];
                             resp_buf[4] <= dbg_pc[7:0];
+                            resp_len    <= 5;
+                            resp_idx    <= 0;
+                            state       <= S_SEND_RESP;
+                        end
+
+                        CMD_READ_PERF_CYCLE: begin
+                            resp_buf[0] <= RESP_DATA32;
+                            resp_buf[1] <= perf_cycle_data[31:24];
+                            resp_buf[2] <= perf_cycle_data[23:16];
+                            resp_buf[3] <= perf_cycle_data[15:8];
+                            resp_buf[4] <= perf_cycle_data[7:0];
+                            resp_len    <= 5;
+                            resp_idx    <= 0;
+                            state       <= S_SEND_RESP;
+                        end
+
+                        CMD_READ_PERF_INST: begin
+                            resp_buf[0] <= RESP_DATA32;
+                            resp_buf[1] <= perf_inst_data[31:24];
+                            resp_buf[2] <= perf_inst_data[23:16];
+                            resp_buf[3] <= perf_inst_data[15:8];
+                            resp_buf[4] <= perf_inst_data[7:0];
+                            resp_len    <= 5;
+                            resp_idx    <= 0;
+                            state       <= S_SEND_RESP;
+                        end
+
+                        CMD_READ_STATUS: begin
+                            resp_buf[0] <= RESP_DATA32;
+                            resp_buf[1] <= status_data[31:24];
+                            resp_buf[2] <= status_data[23:16];
+                            resp_buf[3] <= status_data[15:8];
+                            resp_buf[4] <= status_data[7:0];
                             resp_len    <= 5;
                             resp_idx    <= 0;
                             state       <= S_SEND_RESP;

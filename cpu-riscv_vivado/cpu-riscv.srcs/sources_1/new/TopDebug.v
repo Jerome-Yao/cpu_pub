@@ -169,6 +169,9 @@ module TopDebugSystem #(
     wire dmem_we;
     wire dmem_valid;
     wire dmem_ready;
+    reg bench_done;
+    reg [31:0] bench_cycle_cnt;
+    reg [31:0] bench_inst_cnt;
 
     wire [7:0] uart_rx_data;
     wire uart_rx_valid;
@@ -204,6 +207,9 @@ module TopDebugSystem #(
     wire [31:0] effective_host_dmem_addr;
     wire [31:0] effective_host_dmem_wdata;
     wire [4:0] effective_dbg_reg_addr;
+    wire [31:0] status_data;
+
+    localparam [31:0] PERF_RESULT_ADDR = 32'h0000_0200;
 
     assign uart_pause_req = uart_cpu_halt & ~uart_cpu_halt_d;
     assign uart_continue_req = ~uart_cpu_halt & uart_cpu_halt_d;
@@ -217,14 +223,31 @@ module TopDebugSystem #(
     assign effective_host_dmem_addr = uart_dmem_dbg_en ? uart_dmem_dbg_addr : host_dmem_addr;
     assign effective_host_dmem_wdata = uart_dmem_dbg_en ? uart_dmem_wr_data : host_dmem_wdata;
     assign effective_dbg_reg_addr = (dbg_reg_addr != 5'b0) ? dbg_reg_addr : uart_dbg_reg_addr;
+    assign status_data = {31'b0, bench_done};
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+        if (!rst_n || !cpu_rst_n) begin
             uart_cpu_halt_d <= 1'b0;
             uart_cpu_step_d <= 1'b0;
         end else begin
             uart_cpu_halt_d <= uart_cpu_halt;
             uart_cpu_step_d <= uart_cpu_step;
+        end
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            bench_done <= 1'b0;
+            bench_cycle_cnt <= 32'b0;
+            bench_inst_cnt <= 32'b0;
+        end else if (!cpu_rst_n) begin
+            bench_done <= 1'b0;
+            bench_cycle_cnt <= 32'b0;
+            bench_inst_cnt <= 32'b0;
+        end else if (!bench_done && dmem_valid && dmem_we && (dmem_addr == PERF_RESULT_ADDR)) begin
+            bench_done <= 1'b1;
+            bench_cycle_cnt <= perf_cycle_cnt[31:0];
+            bench_inst_cnt <= perf_inst_cnt[31:0];
         end
     end
 
@@ -272,6 +295,9 @@ module TopDebugSystem #(
         .dmem_dbg_addr (uart_dmem_dbg_addr),
         .dmem_wr_data  (uart_dmem_wr_data),
         .dmem_rd_data  (host_dmem_rdata),
+        .perf_cycle_data(bench_cycle_cnt),
+        .perf_inst_data (bench_inst_cnt),
+        .status_data    (status_data),
         .dbg_pc        (dbg_pc)
     );
 
