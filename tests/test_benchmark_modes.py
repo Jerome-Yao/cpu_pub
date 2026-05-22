@@ -46,7 +46,9 @@ def assert_mode_equivalence(single: BenchmarkResult, pipeline: BenchmarkResult):
 def log_benchmark_result(name: str, single: BenchmarkResult, pipeline: BenchmarkResult):
     speedup = single.cycles / pipeline.cycles
     cocotb.log.info(
-        "%s cycles: single=%d pipeline=%d speedup=%.3fx result=0x%08X perf(single)=(%d,%d) perf(pipe)=(%d,%d)",
+        "%s cycles: single=%d pipeline=%d speedup=%.3fx result=0x%08X perf(single)=(%d,%d) "
+        "perf(pipe)=(cycles=%d,instret=%d,stalls=%d,load_use=%d,branch_flush=%d,"
+        "mispredict=%d,fwd_exmem=%d,fwd_memwb=%d)",
         name,
         single.cycles,
         pipeline.cycles,
@@ -56,6 +58,12 @@ def log_benchmark_result(name: str, single: BenchmarkResult, pipeline: Benchmark
         single.perf_insts,
         pipeline.perf_cycles,
         pipeline.perf_insts,
+        pipeline.perf_stalls,
+        pipeline.perf_load_use_stalls,
+        pipeline.perf_branch_flushes,
+        pipeline.perf_mispredicts,
+        pipeline.perf_forward_exmem,
+        pipeline.perf_forward_memwb,
     )
     assert single.perf_cycles == single.cycles
     assert pipeline.perf_cycles == pipeline.cycles
