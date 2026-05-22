@@ -624,7 +624,7 @@ module pipeline_core (
 
     wire load_use_stall_event = debug_exec_en && hazard_stall_id;
     wire stall_event = debug_exec_en && (hazard_stall_id || acc_stall_ex || mem_stall_mem);
-    wire branch_flush_event = debug_exec_en && idex_valid && idex_is_branch && redirect_valid_ex;
+    wire branch_flush_event = debug_exec_en && idex_valid && idex_is_branch && redirect_valid_ex_raw;
     wire mispredict_event = branch_flush_event;
     wire exmem_forward_event = debug_exec_en &&
                                idex_valid &&
