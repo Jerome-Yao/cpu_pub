@@ -111,12 +111,33 @@ assembly/batch_test.hex
 `instruction_memory.v` 默认使用：
 
 ```verilog
-parameter HEX_FILE = "batch_test.hex"
+parameter HEX_FILE = "batch_test.mem"
 ```
 
-因此 bitstream 里应当包含 `batch_test.hex` 初始化后的指令存储内容。
+因此 bitstream 里应当包含 `batch_test.mem` 初始化后的指令存储内容。
 
-TODO：仓库当前没有固定的 `batch_test.asm -> batch_test.hex` 汇编命令。修改 asm 后必须手动保证 hex 已同步更新。
+当前仓库提供了固定脚本生成 `batch_test.hex`：
+
+```powershell
+uv run python scripts\assemble_batch_test.py
+```
+
+脚本会同时写两份 hex：
+
+```text
+assembly/batch_test.hex
+cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/batch_test.mem
+```
+
+第二份放在 Vivado `sources_1/new` 目录，扩展名使用 Vivado 文件选择器支持的 `.mem`，便于 synthesis 在处理 `instruction_memory.v` 的 `$readmemh("batch_test.mem", mem)` 时找到文件。
+
+如果只想检查 hex 是否已经和 asm 同步：
+
+```powershell
+uv run python scripts\assemble_batch_test.py --check
+```
+
+这个脚本是项目内的小型 batch 专用汇编器，只支持 `assembly/batch_test.asm` 当前使用的指令子集。它不是通用 RISC-V assembler。
 
 ## 2. 上板前本地检查
 
@@ -141,7 +162,7 @@ uv run python test_runner.py --all
 
 通过信号：
 
-- `test_instruction_memory`：确认 `batch_test.hex` 能被 IMEM 加载。
+- `test_instruction_memory`：确认 `batch_test.mem` 能被 IMEM 加载。
 - `test_top_debug`：确认 single-cycle / pipeline mode 下 34 条 xlsx batch case 都能通过。
 - `test_top_debug_uart_serial`：确认板级 UART 串行路径至少能 `PING -> PONG`。
 - `test_debug_controller_uart`：确认 `DebugController` 的 UART 命令状态机基本可用。
@@ -156,10 +177,19 @@ Select-String -Path tests\sim_build\*\results.xml -Pattern 'failure|errors="[1-9
 
 ## 3. Vivado 工程准备
 
-TODO：当前仓库内没有发现 `.xpr` 文件，因此下面给出两种方式：
+当前仓库内没有提交 `.xpr` 文件，因此不能直接在 Vivado 的 `Open Project` 里打开 `cpu-riscv.srcs` 文件夹。`.srcs` 只是 Vivado 工程的源码目录，不是工程文件。
+
+仓库提供了创建工程的 Tcl 脚本：
+
+```text
+scripts/create_vivado_project.tcl
+```
+
+因此下面给出三种方式：
 
 1. 如果你本机已有 Vivado 工程，直接打开已有 `.xpr`。
-2. 如果没有 `.xpr`，需要在 Vivado 中新建工程，把当前 RTL / constraints 加进去。
+2. 使用仓库 Tcl 脚本自动创建 `.xpr`。
+3. 如果 Tcl 脚本不适配你的 Vivado/板卡，再手动新建工程，把当前 RTL / constraints 加进去。
 
 ### 方式 A：打开已有 Vivado 工程
 
@@ -177,7 +207,44 @@ File -> Project -> Open -> 选择 .xpr
 
 TODO：把实际 `.xpr` 路径记录到这里。
 
-### 方式 B：新建 Vivado 工程
+### 方式 B：用脚本创建 Vivado 工程
+
+在 Windows PowerShell 中，从仓库根目录运行：
+
+```powershell
+cd C:\Users\JLee\cpu-project-deepsleep
+vivado -mode batch -source scripts\create_vivado_project.tcl
+```
+
+或者先打开 Vivado GUI，然后在 Tcl Console 中运行：
+
+```tcl
+cd C:/Users/JLee/cpu-project-deepsleep
+source scripts/create_vivado_project.tcl
+```
+
+脚本会创建：
+
+```text
+C:/Users/JLee/cpu-project-deepsleep/cpu-riscv_vivado/cpu-riscv/cpu-riscv.xpr
+```
+
+创建后再用 Vivado 打开这个 `.xpr`：
+
+```text
+File -> Project -> Open -> cpu-riscv_vivado/cpu-riscv/cpu-riscv.xpr
+```
+
+脚本当前设置：
+
+```text
+part = xc7a35tcsg324-1
+top  = TopDebug
+```
+
+TODO：如果课程板卡不是 `xc7a35tcsg324-1`，需要修改 `scripts/create_vivado_project.tcl` 里的 `part_name`。
+
+### 方式 C：手动新建 Vivado 工程
 
 Vivado GUI：
 
@@ -198,7 +265,7 @@ cpu-riscv_vivado/cpu-riscv.srcs/constrs_1/new/cpu_riscv_timing.xdc
 
 6. 选择开发板对应 part。
 
-当前脚本里出现过的 part 是：
+当前 Tcl 脚本使用的 part 是：
 
 ```text
 xc7a35tcsg324-1
@@ -216,9 +283,26 @@ TopDebug
 
 - `TopDebug.v` 必须在 Design Sources。
 - `cpu_riscv_timing.xdc` 必须在 Constraints。
-- `assembly/batch_test.hex` 必须能被 Vivado synthesis/implementation 找到并用于 `$readmemh("batch_test.hex", mem)` 初始化。
+- `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/batch_test.mem` 必须能被 Vivado synthesis/implementation 找到并用于 `$readmemh("batch_test.mem", mem)` 初始化。
 
-如果 Vivado 报找不到 `batch_test.hex`，先不要继续烧板。需要把 `batch_test.hex` 加到工程可访问路径，或复制到 Vivado 运行目录。当前 cocotb 是由 `test_runner.py` 自动复制，Vivado 工程不会自动执行这个 Python 逻辑。
+如果 Vivado 报找不到 `batch_test.mem`，先不要继续烧板。当前推荐做法是确认下面这个文件已经存在，并把它加入 Vivado Design Sources：
+
+```text
+cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/batch_test.mem
+```
+
+Vivado GUI 中可以：
+
+1. `Add Sources`
+2. 选择 `Add or Create Design Sources`
+3. 文件类型过滤器选择 `Memory Initialization Files (.mif, .mem)` 或 `All Files`
+4. 添加 `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/batch_test.mem`
+
+当前 cocotb 是由 `test_runner.py` 自动复制 hex；Vivado 工程不会自动执行这个 Python 逻辑，所以修改 asm 后需要重新运行：
+
+```powershell
+uv run python scripts\assemble_batch_test.py
+```
 
 ## 4. 生成 Bitstream
 
@@ -235,7 +319,7 @@ TopDebug
 - Synthesis 没有 fatal error。
 - Implementation timing 至少没有严重 negative slack。
 - `TopDebug` 是顶层。
-- `batch_test.hex` 初始化没有 file-not-found。
+- `batch_test.mem` 初始化没有 file-not-found。
 
 ### Tcl Console 流程
 
@@ -279,7 +363,7 @@ TODO：实际路径取决于你的 Vivado project name 和 run 目录。
 
 7. 点击 `Program`。
 
-烧录成功后，板子开始运行 `TopDebug`，IMEM 里应包含 `batch_test.hex` 对应的 batch service。
+烧录成功后，板子开始运行 `TopDebug`，IMEM 里应包含 `batch_test.mem` 对应的 batch service。
 
 ### Tcl Console 流程
 
@@ -559,7 +643,7 @@ ping_failed: expected 0x80, got ...
 
 如果 `PING/RESET/HALT` 通过，但所有 case 都 FAIL：
 
-1. 检查 `batch_test.hex` 是否被 IMEM 初始化进 bitstream。
+1. 检查 `batch_test.mem` 是否被 IMEM 初始化进 bitstream。
 2. 检查 CPU 是否真的从 PC=0 开始执行 batch service。
 3. 检查 `mode` 电平是否稳定。
 4. 增大 `--run-ms`：
@@ -586,7 +670,7 @@ uv run python test_runner.py test_top_debug
 如果仿真通过、上板失败，优先怀疑：
 
 - Vivado 使用的源码不是当前源码。
-- `batch_test.hex` 没有同步。
+- `batch_test.mem` 没有同步。
 - 时序未收敛。
 - UART/BRAM debug 跨时钟访问在板上不稳定。
 
@@ -653,4 +737,3 @@ COM port：COM3
 Command：uv run python scripts\run_difftest_batch.py --port COM3 --mode-label pipeline --run-ms 20
 Result：PASS
 ```
-

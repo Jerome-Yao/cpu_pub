@@ -2,7 +2,7 @@
 
 module instruction_memory #(
     parameter ADDR_WIDTH = 12,
-    parameter HEX_FILE = "batch_test.hex"
+    parameter HEX_FILE = "batch_test.mem"
 ) (
     input wire clk,
 

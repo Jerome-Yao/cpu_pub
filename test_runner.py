@@ -328,9 +328,16 @@ def run_tests(
             clean=True,
         )
         if module_name in {"test_instruction_memory", "test_top_debug", "test_top_debug_uart_serial"}:
+            build_dir = Path(unit_build_dir)
+            shutil.copyfile(PROJ_PATH / "assembly" / "batch_test.hex", build_dir / "batch_test.hex")
             shutil.copyfile(
-                PROJ_PATH / "assembly" / "batch_test.hex",
-                Path(unit_build_dir) / "batch_test.hex",
+                PROJ_PATH
+                / "cpu-riscv_vivado"
+                / "cpu-riscv.srcs"
+                / "sources_1"
+                / "new"
+                / "batch_test.mem",
+                build_dir / "batch_test.mem",
             )
         runner.test(
             hdl_toplevel=config["hdl_toplevel"],
