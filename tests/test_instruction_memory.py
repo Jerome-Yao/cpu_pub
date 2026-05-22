@@ -14,7 +14,7 @@ async def test_batch_hex_initialization_and_host_write(dut):
     dut.host_we.value = 0
     dut.cpu_addr.value = 0
     await tick(dut)
-    assert int(dut.cpu_rdata.value) == 0x10000293
+    assert int(dut.cpu_rdata.value) == 0x000041B7
 
     dut.host_addr.value = 0x00000004
     dut.host_wdata.value = 0xDEADBEEF

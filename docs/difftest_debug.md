@@ -67,28 +67,9 @@ $readmemh("cpu_integration_basic.hex", imem, 0, 19);
 
 ## 2. 测试数据区协议
 
-### 当前实现：`0x00000100` 数据区
+### 当前实现：`0x00004000` 数据区
 
-当前仓库真实代码中，批量测试数据区基址是 `0x00000100`：
-
-```text
-CASE_ID  = 0x00000100
-OPERAND1 = 0x00000104
-OPERAND2 = 0x00000108
-RESULT   = 0x0000010C
-```
-
-证据：
-
-- `assembly/batch_test.asm`: `.equ TEST_BASE, 0x00000100`
-- `cpu-riscv_vivado/.../test_protocol.vh`: `TEST_BASE = 32'h0000_0100`
-- `tests/test_top_debug.py`: `TEST_BASE = 0x00000100`
-
-`tests/test_top_debug.py` 通过 `TopDebugHarness` 的 host data-memory 端口写入这 4 个 word，等待 CPU 服务循环运行，再从 `RESULT` 地址读回结果。
-
-### TODO：`0x4000` 目标协议尚未同步到代码
-
-用户要求的目标协议是：
+当前仓库真实代码中，批量测试数据区基址已对齐 PDF 中的 `0x00004000`：
 
 ```text
 CASE_ID  = 0x00004000
@@ -97,14 +78,15 @@ OPERAND2 = 0x00004008
 RESULT   = 0x0000400C
 ```
 
-当前仓库没有把 `0x4000` 作为批量测试数据区实现。若需要切换到 `0x4000`，至少需要同步修改：
+证据：
 
-- `assembly/batch_test.asm`
-- `cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/test_protocol.vh`
-- `tests/test_top_debug.py`
-- 重新生成 `assembly/batch_test.hex`
+- `assembly/batch_test.asm`: `.equ TEST_BASE, 0x00004000`
+- `cpu-riscv_vivado/.../test_protocol.vh`: `TEST_BASE = 32'h0000_4000`
+- `tests/test_top_debug.py`: `TEST_BASE = 0x00004000`
 
-还需要确认 `data_memory` 的 `ADDR_WIDTH=12` 是否满足 `0x4000` 地址访问。当前 `data_memory` 默认 word count 为 `1 << 12`，内部索引使用 `addr[13:2]`，可寻址 byte 范围是 `0x0000` 到 `0x3FFF`。因此 `0x4000` 会折回 index 0，不能作为当前默认参数下的独立数据区使用。需要扩大 `ADDR_WIDTH` 或调整地址映射。
+`tests/test_top_debug.py` 通过 `TopDebugHarness` 的 host data-memory 端口写入这 4 个 word，等待 CPU 服务循环运行，再从 `RESULT` 地址读回结果。
+
+`batch_test.asm` 使用 `x3/gp` 作为数据区 base register，通过 `lui x3, 0x4` 建立 `0x00004000`。`data_memory.v` 默认 `ADDR_WIDTH=13`，内部索引使用 `addr[14:2]`，因此 `0x4000` 映射到独立 word index `0x1000`，不会折回 index 0。
 
 ## 3. Difftest / Debug 原理
 
@@ -425,12 +407,11 @@ uv run python test_runner.py --all
 - FPGA 上 UART baud、reset、clock、CDC/BRAM 时序是否可靠。
 - Difftest GUI v1.4 与当前 UART 协议是否完全兼容。
 - Difftest GUI 是否需要读取 cycle/instret/status/reg writeback/memory write 等当前 UART 命令尚未暴露的观测项。
-- `0x4000` 测试数据区协议是否可用；当前实现仍是 `0x100`，且默认 `data_memory` 地址宽度会让 `0x4000` 折回。
+- `0x4000` 测试数据区在 RTL 仿真中可用；仍需上板确认 Vivado BRAM 初始化、地址映射和 UART GUI 读写行为一致。
 
 建议后续验证顺序：
 
 1. 修正或确认 `test_pipeline_microbenchmarks` 中 branch/flush counter 期望。
-2. 如 Difftest 要求 `0x4000`，先扩大/修正 memory address mapping，再同步 asm/RTL/test/hex。
-3. 明确 Difftest GUI 所需 UART 命令和 commit/status 观测格式。
-4. 运行 Vivado synthesis / implementation / bitstream。
-5. 使用真实 Difftest GUI 通过 UART 跑 batch service。
+2. 明确 Difftest GUI 所需 UART 命令和 commit/status 观测格式。
+3. 运行 Vivado synthesis / implementation / bitstream。
+4. 使用真实 Difftest GUI 通过 UART 跑 batch service。

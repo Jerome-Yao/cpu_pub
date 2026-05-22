@@ -1,4 +1,4 @@
-.equ TEST_BASE, 0x00000100
+.equ TEST_BASE, 0x00004000
 .equ CASE_ID,   TEST_BASE + 0x0
 .equ OPERAND1,  TEST_BASE + 0x4
 .equ OPERAND2,  TEST_BASE + 0x8
@@ -7,12 +7,12 @@
 # Official TestCase Verify service loop from TestCase_Specification(4).xlsx.
 
 start:
-    addi x5, x0, TEST_BASE
+    lui  x3, 0x4
 
 loop:
-    lw   x6, 0(x5)
-    lw   x10, 4(x5)
-    lw   x11, 8(x5)
+    lw   x6, 0(x3)
+    lw   x10, 4(x3)
+    lw   x11, 8(x3)
     addi x7, x0, 0
     beq  x6, x7, case0
     addi x7, x0, 1
@@ -84,5 +84,5 @@ case9:
     jal   x0, write_result
 
 write_result:
-    sw   x12, 12(x5)
+    sw   x12, 12(x3)
     jal  x0, loop

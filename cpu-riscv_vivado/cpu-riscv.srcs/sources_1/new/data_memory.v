@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module data_memory #(
-    parameter ADDR_WIDTH = 12
+    parameter ADDR_WIDTH = 13
 ) (
     input wire clk,
 

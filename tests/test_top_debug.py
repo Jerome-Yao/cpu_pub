@@ -2,11 +2,48 @@ import cocotb
 from cocotb.triggers import Timer
 
 
-TEST_BASE = 0x00000100
+TEST_BASE = 0x00004000
 CASE_ID = TEST_BASE + 0x0
 OPERAND1 = TEST_BASE + 0x4
 OPERAND2 = TEST_BASE + 0x8
 RESULT = TEST_BASE + 0xC
+
+XLSX_BATCH_CASES = [
+    (0, 0x00000F0F, 0x00001234, 0x00000204),
+    (0, 0xFFFFFFFF, 0x00001234, 0x00001234),
+    (1, 0x12481248, 0x00000004, 0x24812480),
+    (1, 0x00000001, 0x0000002D, 0x00002000),
+    (2, 0x71240000, 0x00000018, 0x00000071),
+    (2, 0x81231234, 0x00000024, 0xF8123123),
+    (3, 0x10000000, 0x00000000, 0x22345000),
+    (3, 0x00000001, 0x00000000, 0x12345001),
+    (4, 0x00000000, 0x00000000, 0x12345000),
+    (4, 0x00000010, 0x00000000, 0x12345010),
+    (5, 0x00000005, 0x00000006, 0x0000000B),
+    (5, 0x00000001, 0x00000002, 0x00000003),
+    (6, 0x00000001, 0x00000000, 0x00000001),
+    (6, 0x00000002, 0x00000000, 0x00000001),
+    (6, 0x00000003, 0x00000000, 0x00000002),
+    (6, 0x00000004, 0x00000000, 0x00000003),
+    (7, 0x000000C1, 0x00000000, 0x00000003),
+    (7, 0x000000F8, 0x00000000, 0x00000005),
+    (8, 0x00008000, 0x00000000, 0x00000000),
+    (8, 0x00000000, 0x00000000, 0x00000000),
+    (8, 0x00007C00, 0x00000000, 0x00000001),
+    (8, 0x0000FC00, 0x00000000, 0x00000001),
+    (8, 0x0000FC01, 0x00000000, 0x00000002),
+    (8, 0x00002026, 0x00000000, 0x00000003),
+    (8, 0x0000C202, 0x00000000, 0x00000003),
+    (8, 0x00000003, 0x00000000, 0x00000004),
+    (8, 0x000080E1, 0x00000000, 0x00000004),
+    (9, 0x00003C00, 0x00000000, 0x00000010),
+    (9, 0x00003E00, 0x00000000, 0x00000018),
+    (9, 0x00004200, 0x00000000, 0x00000030),
+    (9, 0x0000C400, 0x00000000, 0x000000C0),
+    (9, 0x00004240, 0x00000000, 0x00000032),
+    (9, 0x0000BF00, 0x00000000, 0x000000E4),
+    (9, 0x00004099, 0x00000000, 0x00000024),
+]
 
 
 async def tick(dut):
@@ -67,28 +104,22 @@ async def run_case(dut, case_id, operand1, operand2, cycles):
 @cocotb.test()
 async def test_batch_service_single_cycle(dut):
     await reset_and_seed(dut, mode=0)
-    assert await run_case(dut, 0, 0xA5A55A5A, 0x0F0FF0F0, 80) == 0x05055050
-    assert await run_case(dut, 1, 0x00000003, 0x00000004, 80) == 0x00000030
-    assert await run_case(dut, 2, 0x80000000, 0x0000001F, 80) == 0xFFFFFFFF
-    assert await run_case(dut, 3, 0x10000000, 0, 80) == 0x22345000
-    assert await run_case(dut, 4, 0x00000010, 0, 80) == 0x12345010
-    assert await run_case(dut, 5, 0x00000005, 0x00000006, 80) == 0x0000000B
-    assert await run_case(dut, 6, 10, 0, 120) == 55
-    assert await run_case(dut, 7, 0xA7, 0, 80) == 5
-    assert await run_case(dut, 8, 0x7C00, 0, 80) == 1
-    assert await run_case(dut, 9, 0x4200, 0, 80) == 0x30
+    for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
+        cycles = 120 if case_id == 6 else 80
+        actual = await run_case(dut, case_id, operand1, operand2, cycles)
+        assert actual == expected, (
+            f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "
+            f"expected 0x{expected:08X}, got 0x{actual:08X}"
+        )
 
 
 @cocotb.test()
 async def test_batch_service_pipeline(dut):
     await reset_and_seed(dut, mode=1)
-    assert await run_case(dut, 0, 0xA5A55A5A, 0x0F0FF0F0, 120) == 0x05055050
-    assert await run_case(dut, 1, 0x00000003, 0x00000004, 120) == 0x00000030
-    assert await run_case(dut, 2, 0x80000000, 0x0000001F, 120) == 0xFFFFFFFF
-    assert await run_case(dut, 3, 0x10000000, 0, 120) == 0x22345000
-    assert await run_case(dut, 4, 0x00000010, 0, 120) == 0x12345010
-    assert await run_case(dut, 5, 0x00000005, 0x00000006, 120) == 0x0000000B
-    assert await run_case(dut, 6, 10, 0, 180) == 55
-    assert await run_case(dut, 7, 0xA7, 0, 120) == 5
-    assert await run_case(dut, 8, 0x7C00, 0, 120) == 1
-    assert await run_case(dut, 9, 0x4200, 0, 120) == 0x30
+    for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
+        cycles = 180 if case_id == 6 else 120
+        actual = await run_case(dut, case_id, operand1, operand2, cycles)
+        assert actual == expected, (
+            f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "
+            f"expected 0x{expected:08X}, got 0x{actual:08X}"
+        )
