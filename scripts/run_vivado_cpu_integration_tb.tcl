@@ -25,6 +25,7 @@ set rtl_sources {
     regfile.v
     imm_gen.v
     alu.v
+    mdu_unit.v
     branch_jump_unit.v
     lsu.v
     wb_mux.v

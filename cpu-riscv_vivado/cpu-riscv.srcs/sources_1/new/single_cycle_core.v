@@ -77,6 +77,8 @@ module single_cycle_core (
     wire ctrl_valid;
     wire acc_ctrl_valid;
     wire [3:0] acc_op;
+    wire mdu_ctrl_valid;
+    wire [2:0] mdu_op;
     wire is_branch;
     wire is_jal;
     wire is_jalr;
@@ -113,6 +115,7 @@ module single_cycle_core (
     wire [31:0] alu_src1;
     wire [31:0] alu_res;
     wire alu_valid;
+    wire [31:0] exec_res;
 
     assign alu_src2 = src2_is_imm ? imm_out : rs2_val;
     assign alu_src1 = is_auipc ? pc_if : rs1_val;
@@ -150,6 +153,15 @@ module single_cycle_core (
     wire [31:0] fp16_q34_result;
     wire fp16_q34_done;
     wire fp16_q34_err;
+
+    // ============================================================
+    // MULTIPLY/DIVIDE UNIT SIGNALS
+    // ============================================================
+    wire [31:0] mdu_result;
+    wire mdu_ready_unused;
+    wire mdu_done;
+    wire mdu_busy_unused;
+    wire mdu_stall;
 
     // ============================================================
     // WRITEBACK SIGNALS
@@ -194,19 +206,22 @@ module single_cycle_core (
 
     assign wr_en = reg_write_en && ctrl_valid && dec_valid &&
                    (!is_load || lsu_done) &&
-                   (!acc_ctrl_valid || acc_done);
+                   (!acc_ctrl_valid || acc_done) &&
+                   (!mdu_ctrl_valid || mdu_done);
     assign retire_valid = instr_valid_if && dec_valid && (ctrl_valid || acc_ctrl_valid) &&
                           (!lsu_valid || lsu_done) &&
                           (!acc_ctrl_valid || acc_done) &&
+                          (!mdu_ctrl_valid || mdu_done) &&
                           fetch_en;
 
     assign wr_data = wb_data;
 
     assign fib_acc_pending = acc_ctrl_valid && (acc_op == 4'b0001);
     assign acc_stall = fib_acc_pending && !fib_done;
+    assign mdu_stall = mdu_ctrl_valid && !mdu_done;
 
     assign fetch_en = ~debug_halt | debug_step;
-    assign stall_if = acc_stall || lsu_stall;
+    assign stall_if = acc_stall || lsu_stall || mdu_stall;
     assign flush_if = redirect_valid;
 
     assign imem_valid = fetch_en;
@@ -244,7 +259,9 @@ module single_cycle_core (
         .src2_is_imm  (src2_is_imm),
         .ctrl_valid   (ctrl_valid),
         .acc_valid    (acc_ctrl_valid),
-        .acc_op       (acc_op)
+        .acc_op       (acc_op),
+        .mdu_valid    (mdu_ctrl_valid),
+        .mdu_op       (mdu_op)
     );
 
     regfile u_regfile (
@@ -277,6 +294,20 @@ module single_cycle_core (
         .src2         (alu_src2),
         .result       (alu_res),
         .result_valid (alu_valid)
+    );
+
+    mdu_unit u_mdu (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .run_en     (fetch_en),
+        .mdu_valid  (mdu_ctrl_valid),
+        .mdu_op     (mdu_op),
+        .src1       (rs1_val),
+        .src2       (rs2_val),
+        .mdu_ready  (mdu_ready_unused),
+        .mdu_done   (mdu_done),
+        .mdu_busy   (mdu_busy_unused),
+        .mdu_result (mdu_result)
     );
 
     branch_jump_unit u_bju (
@@ -365,9 +396,11 @@ module single_cycle_core (
                         fp16_q34_result;
     assign acc_err_unused = fib_err || popcount_err || fp16_classify_err || fp16_q34_err;
 
+    assign exec_res = mdu_ctrl_valid ? mdu_result : alu_res;
+
     wb_mux u_wb (
         .wb_sel   (wb_sel),
-        .alu_res  (alu_res),
+        .alu_res  (exec_res),
         .lsu_res  (load_result),
         .link_res (link_pc),
         .acc_res  (acc_result),
@@ -383,7 +416,7 @@ module single_cycle_core (
     };
     // Single-cycle core has no pipeline hazards, but it can still surface
     // observable execution holds and control redirects for debug snapshots.
-    assign hazard_flags = {4'b0000, debug_halt, redirect_valid, lsu_stall, acc_stall};
+    assign hazard_flags = {3'b000, mdu_stall, debug_halt, redirect_valid, lsu_stall, acc_stall};
     assign perf_cycle_cnt = perf_cycle_cnt_r;
     assign perf_inst_cnt = perf_inst_cnt_r;
 

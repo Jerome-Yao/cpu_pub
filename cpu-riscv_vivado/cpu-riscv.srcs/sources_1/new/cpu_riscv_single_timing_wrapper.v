@@ -66,11 +66,8 @@ module cpu_riscv_single_timing_wrapper (
     wire [7:0] imem_word_addr = imem_addr[9:2];
     wire [7:0] dmem_word_addr = dmem_addr[9:2];
 
-    reg [31:0] imem_rdata_q;
-    reg [31:0] dmem_rdata_q;
-
-    assign imem_rdata = imem_rdata_q;
-    assign dmem_rdata = dmem_rdata_q;
+    assign imem_rdata = imem_valid ? imem[imem_word_addr] : 32'b0;
+    assign dmem_rdata = dmem_valid ? dmem[dmem_word_addr] : 32'b0;
     assign dmem_ready = 1'b1;
 
     integer i;
@@ -82,13 +79,8 @@ module cpu_riscv_single_timing_wrapper (
     end
 
     always @(posedge clk) begin
-        if (imem_valid)
-            imem_rdata_q <= imem[imem_word_addr];
-
-        if (dmem_valid) begin
-            dmem_rdata_q <= dmem[dmem_word_addr];
-            if (dmem_we)
-                dmem[dmem_word_addr] <= dmem_wdata;
+        if (dmem_valid && dmem_we) begin
+            dmem[dmem_word_addr] <= dmem_wdata;
         end
     end
 

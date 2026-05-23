@@ -36,128 +36,141 @@ module controller(
     output reg       src2_is_imm,
     output reg       ctrl_valid,
     output reg       acc_valid,
-    output reg [3:0] acc_op
+    output reg [3:0] acc_op,
+    output reg       mdu_valid,
+    output reg [2:0] mdu_op
 );
 
     always @(*) begin
         acc_valid = 1'b0;
         acc_op = 4'b0000;
+        mdu_valid = 1'b0;
+        mdu_op = 3'b000;
         case (instr[6:0])
             // R-type
             7'b0110011: begin
-                case (instr[14:12])  // funct3
-                    3'b000: begin  // add/sub
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0011;  // ADD
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
+                if (instr[31:25] == 7'b0000001) begin
+                    alu_op = 4'b0011;
+                    reg_write_en = 1'b1;
+                    src2_is_imm = 1'b0;
+                    ctrl_valid = 1'b1;
+                    mdu_valid = 1'b1;
+                    mdu_op = instr[14:12];
+                end else begin
+                    case (instr[14:12])  // funct3
+                        3'b000: begin  // add/sub
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0011;  // ADD
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else if (instr[31:25] == 7'b0100000) begin
+                                alu_op = 4'b0100;  // SUB
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
                         end
-                        else if (instr[31:25] == 7'b0100000) begin
-                            alu_op = 4'b0100;  // SUB
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
+
+                        3'b001: begin  // sll
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0101;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
                         end
-                        else begin
+
+                        3'b010: begin  // slt
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b1000;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        3'b011: begin  // sltu
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b1001;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        3'b100: begin  // xor
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0010;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        3'b101: begin  // srl/sra
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0110;  // SRL
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else if (instr[31:25] == 7'b0100000) begin
+                                alu_op = 4'b0111;  // SRA
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        3'b110: begin  // or
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0001;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        3'b111: begin  // and
+                            if (instr[31:25] == 7'b0000000) begin
+                                alu_op = 4'b0000;
+                                reg_write_en = 1'b1;
+                                src2_is_imm = 1'b0;  // R-type uses rs2, not imm
+                                ctrl_valid = 1'b1;
+                            end
+                            else begin
+                                {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                            end
+                        end
+
+                        default: begin
                             {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
                         end
-                    end
-
-                    3'b001: begin  // sll
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0101;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b010: begin  // slt
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b1000;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b011: begin  // sltu
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b1001;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b100: begin  // xor
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0010;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b101: begin  // srl/sra
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0110;  // SRL
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else if (instr[31:25] == 7'b0100000) begin
-                            alu_op = 4'b0111;  // SRA
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b110: begin  // or
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0001;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    3'b111: begin  // and
-                        if (instr[31:25] == 7'b0000000) begin
-                            alu_op = 4'b0000;
-                            reg_write_en = 1'b1;
-                            src2_is_imm = 1'b0;  // R-type uses rs2, not imm
-                            ctrl_valid = 1'b1;
-                        end
-                        else begin
-                            {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                        end
-                    end
-
-                    default: begin
-                        {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
-                    end
-                endcase
+                    endcase
+                end
             end
 
             // I-type (ADDI, ANDI, ORI, XORI, SLTI, SLTIU, SLLI, SRLI, SRAI)

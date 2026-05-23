@@ -193,6 +193,52 @@ def encode_and(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
            (7 << 12) | ((instr_rd & 0x1F) << 7) | 0x33
 
 
+def encode_mext(instr_rd: int, instr_rs1: int, instr_rs2: int, funct3: int) -> int:
+    """RV32M R-type instruction with funct7=0000001."""
+    return (1 << 25) | ((instr_rs2 & 0x1F) << 20) | ((instr_rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | ((instr_rd & 0x1F) << 7) | 0x33
+
+
+def encode_mul(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MUL instruction: mul rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 0)
+
+
+def encode_mulh(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULH instruction: mulh rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 1)
+
+
+def encode_mulhsu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULHSU instruction: mulhsu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 2)
+
+
+def encode_mulhu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULHU instruction: mulhu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 3)
+
+
+def encode_div(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """DIV instruction: div rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 4)
+
+
+def encode_divu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """DIVU instruction: divu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 5)
+
+
+def encode_rem(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """REM instruction: rem rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 6)
+
+
+def encode_remu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """REMU instruction: remu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 7)
+
+
 def encode_slli(instr_rd: int, instr_rs1: int, shamt: int) -> int:
     """SLLI instruction: slli rd, rs1, shamt"""
     return ((shamt & 0x1F) << 20) | ((instr_rs1 & 0x1F) << 15) | \

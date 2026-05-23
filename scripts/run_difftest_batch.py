@@ -103,6 +103,20 @@ CASES = [
     BatchCase(9, 0x00004240, 0x00000000, 0x00000032, "fp16_q34_4"),
     BatchCase(9, 0x0000BF00, 0x00000000, 0x000000E4, "fp16_q34_5"),
     BatchCase(9, 0x00004099, 0x00000000, 0x00000024, "fp16_q34_6"),
+    BatchCase(10, 0xFFFFFFF9, 0x00000003, 0xFFFFFFEB, "mul_neg7_3"),
+    BatchCase(11, 0xFFFFFFFE, 0x80000000, 0x00000001, "mulh_neg2_min"),
+    BatchCase(12, 0xFFFFFFFE, 0x80000000, 0xFFFFFFFF, "mulhsu_neg2_umin"),
+    BatchCase(13, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE, "mulhu_allones"),
+    BatchCase(14, 0xFFFFFFF9, 0x00000003, 0xFFFFFFFE, "div_neg7_3"),
+    BatchCase(14, 0x12345678, 0x00000000, 0xFFFFFFFF, "div_by_zero"),
+    BatchCase(14, 0x80000000, 0xFFFFFFFF, 0x80000000, "div_overflow"),
+    BatchCase(15, 0xFFFFFFFE, 0x00000002, 0x7FFFFFFF, "divu_large_2"),
+    BatchCase(15, 0xFFFFFFFF, 0x00000000, 0xFFFFFFFF, "divu_by_zero"),
+    BatchCase(16, 0xFFFFFFF9, 0x00000003, 0xFFFFFFFF, "rem_neg7_3"),
+    BatchCase(16, 0x12345678, 0x00000000, 0x12345678, "rem_by_zero"),
+    BatchCase(16, 0x80000000, 0xFFFFFFFF, 0x00000000, "rem_overflow"),
+    BatchCase(17, 0xFFFFFFFE, 0x00000003, 0x00000002, "remu_large_3"),
+    BatchCase(17, 0xABCDEF01, 0x00000000, 0xABCDEF01, "remu_by_zero"),
 ]
 
 

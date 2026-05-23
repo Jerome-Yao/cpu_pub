@@ -163,7 +163,7 @@ uv run python test_runner.py --all
 通过信号：
 
 - `test_instruction_memory`：确认 `batch_test.mem` 能被 IMEM 加载。
-- `test_top_debug`：确认 single-cycle / pipeline mode 下 34 条 xlsx batch case 都能通过。
+- `test_top_debug`：确认 single-cycle / pipeline mode 下 batch case0-case17 都能通过。
 - `test_top_debug_uart_serial`：确认板级 UART 串行路径至少能 `PING -> PONG`。
 - `test_debug_controller_uart`：确认 `DebugController` 的 UART 命令状态机基本可用。
 
@@ -520,7 +520,7 @@ uv run python scripts\run_difftest_batch.py --port COM3 --mode-label pipeline --
    - `READ_DMEM 0x400C`
    - 和 expected result 比较
 
-当前脚本覆盖 `TestCase_Specification(4).xlsx` 中的 34 条 difftest 样例：
+当前脚本覆盖 `TestCase_Specification(4).xlsx` 中的 34 条原始 difftest 样例，并追加 14 条 RV32M 乘除扩展样例：
 
 | Case | 功能 | 样例数 |
 |---:|---|---:|
@@ -534,6 +534,14 @@ uv run python scripts\run_difftest_batch.py --port COM3 --mode-label pipeline --
 | 7 | popcount8 | 2 |
 | 8 | fp16 classify | 9 |
 | 9 | fp16 -> Q3.4 | 7 |
+| 10 | `mul` | 1 |
+| 11 | `mulh` | 1 |
+| 12 | `mulhsu` | 1 |
+| 13 | `mulhu` | 1 |
+| 14 | `div` | 3 |
+| 15 | `divu` | 2 |
+| 16 | `rem` | 3 |
+| 17 | `remu` | 2 |
 
 通过时会看到类似：
 
@@ -568,6 +576,12 @@ uv run python scripts\run_difftest_batch.py --port COM3 --case 0 --case 1 --case
 ```
 
 这会运行该 case id 下的所有 xlsx 样例。
+
+只跑 RV32M 乘除扩展 case：
+
+```powershell
+uv run python scripts\run_difftest_batch.py --port COM3 --case 10 --case 11 --case 12 --case 13 --case 14 --case 15 --case 16 --case 17 --run-ms 20
+```
 
 ## 11. 使用官方 Difftest GUI 的流程
 
