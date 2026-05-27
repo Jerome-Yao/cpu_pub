@@ -129,6 +129,8 @@ module pipeline_core (
     wire        ctrl_valid_id;
     wire        acc_valid_id;
     wire [3:0]  acc_op_id;
+    wire        mdu_valid_id;
+    wire [2:0]  mdu_op_id;
     wire [31:0] rs1_val_id;
     wire [31:0] rs2_val_id;
     wire        is_branch_id;
@@ -185,6 +187,15 @@ module pipeline_core (
         .imm_sel     (imm_sel_id)
     );
 
+    // Pipeline mode does not yet implement the SYSTEM/CSR/ECALL fast-path.
+    // Outputs are wired to local wires that are ignored by the rest of the
+    // pipeline (any CSR encoding decodes as a no-op writeback). The SYSTEM
+    // instruction support is functionally delivered through single-cycle mode;
+    // pipeline-side trap handling is a future task.
+    wire        csr_valid_id_unused;
+    wire [1:0]  csr_op_id_unused;
+    wire        is_ecall_id_unused;
+    wire        is_mret_id_unused;
     controller u_ctrl (
         .instr        (ifid_instr),
         .alu_op       (alu_op_id),
@@ -192,7 +203,13 @@ module pipeline_core (
         .src2_is_imm  (src2_is_imm_id),
         .ctrl_valid   (ctrl_valid_id),
         .acc_valid    (acc_valid_id),
-        .acc_op       (acc_op_id)
+        .acc_op       (acc_op_id),
+        .mdu_valid    (mdu_valid_id),
+        .mdu_op       (mdu_op_id),
+        .csr_valid    (csr_valid_id_unused),
+        .csr_op       (csr_op_id_unused),
+        .is_ecall     (is_ecall_id_unused),
+        .is_mret      (is_mret_id_unused)
     );
 
     imm_gen u_imm (
@@ -243,6 +260,7 @@ module pipeline_core (
         .lsu_res  (memwb_load_result),
         .link_res (memwb_link_pc),
         .acc_res  (memwb_acc_result),
+        .csr_res  (32'h0000_0000),   // pipeline: CSR fast-path not yet wired
         .wb_data  (wb_data),
         .wb_valid (wb_valid)
     );
@@ -263,6 +281,8 @@ module pipeline_core (
     reg [3:0]  idex_alu_op;
     reg        idex_acc_valid;
     reg [3:0]  idex_acc_op;
+    reg        idex_mdu_valid;
+    reg [2:0]  idex_mdu_op;
     reg        idex_reg_write_en;
     reg        idex_src2_is_imm;
     reg        idex_is_branch;
@@ -357,6 +377,12 @@ module pipeline_core (
     wire [31:0] alu_src2_ex;
     wire [31:0] alu_res_ex;
     wire        alu_valid_ex;
+    wire [31:0] exec_res_ex;
+    wire [31:0] mdu_result_ex;
+    wire        mdu_ready_unused_ex;
+    wire        mdu_done_ex;
+    wire        mdu_busy_unused_ex;
+    wire        mdu_stall_ex;
     wire [31:0] fib_result_ex;
     wire        fib_done_ex;
     wire        fib_err_ex;
@@ -372,6 +398,12 @@ module pipeline_core (
     wire [31:0] fp16_q34_result_ex;
     wire        fp16_q34_done_ex;
     wire        fp16_q34_err_ex;
+    wire [31:0] fp16_add_result_ex;
+    wire        fp16_add_done_ex;
+    wire        fp16_add_err_ex;
+    wire [31:0] fp16_mul_result_ex;
+    wire        fp16_mul_done_ex;
+    wire        fp16_mul_err_ex;
     wire        branch_taken_ex;
     wire        bju_redirect_valid_ex;
     wire [31:0] bju_redirect_pc_ex;
@@ -504,6 +536,22 @@ module pipeline_core (
         .result_valid (alu_valid_ex)
     );
 
+    mdu_unit u_mdu (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .run_en     (debug_exec_en),
+        .mdu_valid  (idex_valid && idex_mdu_valid),
+        .mdu_op     (idex_mdu_op),
+        .src1       (ex_rs1_val_fwd),
+        .src2       (ex_rs2_val_fwd),
+        .mdu_ready  (mdu_ready_unused_ex),
+        .mdu_done   (mdu_done_ex),
+        .mdu_busy   (mdu_busy_unused_ex),
+        .mdu_result (mdu_result_ex)
+    );
+
+    assign exec_res_ex = (idex_valid && idex_mdu_valid) ? mdu_result_ex : alu_res_ex;
+
     branch_jump_unit u_bju (
         .pc_curr        (idex_pc),
         .rs1_val        (branch_rs1_val_fwd),
@@ -549,6 +597,26 @@ module pipeline_core (
         .acc_err    (fp16_q34_err_ex)
     );
 
+    fp16_add_unit u_fp16_add (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_add_done_ex),
+        .acc_result (fp16_add_result_ex),
+        .acc_err    (fp16_add_err_ex)
+    );
+
+    fp16_mul_unit u_fp16_mul (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_mul_done_ex),
+        .acc_result (fp16_mul_result_ex),
+        .acc_err    (fp16_mul_err_ex)
+    );
+
     fib_unit u_fib (
         .clk        (clk),
         .rst_n      (rst_n),
@@ -563,14 +631,19 @@ module pipeline_core (
     );
 
     assign fib_busy_ex = idex_valid && idex_acc_valid && (idex_acc_op == 4'b0001) && !fib_done_ex;
-    assign acc_stall_ex = fib_busy_ex;
+    assign mdu_stall_ex = idex_valid && idex_mdu_valid && !mdu_done_ex;
+    assign acc_stall_ex = fib_busy_ex || mdu_stall_ex;
 
-    assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex || fp16_q34_done_ex;
-    assign acc_result_ex = fib_done_ex ? fib_result_ex :
-                           popcount_done_ex ? popcount_result_ex :
+    assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex ||
+                         fp16_q34_done_ex || fp16_add_done_ex || fp16_mul_done_ex;
+    assign acc_result_ex = fib_done_ex           ? fib_result_ex :
+                           popcount_done_ex      ? popcount_result_ex :
                            fp16_classify_done_ex ? fp16_classify_result_ex :
-                           fp16_q34_result_ex;
-    assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
+                           fp16_q34_done_ex      ? fp16_q34_result_ex :
+                           fp16_add_done_ex      ? fp16_add_result_ex :
+                                                   fp16_mul_result_ex;
+    assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex ||
+                        fp16_q34_err_ex || fp16_add_err_ex || fp16_mul_err_ex;
 
     // ============================================================
     // MEM STAGE
@@ -703,6 +776,8 @@ module pipeline_core (
             idex_alu_op <= 4'b0000;
             idex_acc_valid <= 1'b0;
             idex_acc_op <= 4'b0000;
+            idex_mdu_valid <= 1'b0;
+            idex_mdu_op <= 3'b000;
             idex_reg_write_en <= 1'b0;
             idex_src2_is_imm <= 1'b0;
             idex_is_branch <= 1'b0;
@@ -727,6 +802,8 @@ module pipeline_core (
                 idex_alu_op <= alu_op_id;
                 idex_acc_valid <= acc_valid_id;
                 idex_acc_op <= acc_op_id;
+                idex_mdu_valid <= mdu_valid_id;
+                idex_mdu_op <= mdu_op_id;
                 idex_reg_write_en <= reg_write_en_id;
                 idex_src2_is_imm <= src2_is_imm_id;
                 idex_is_branch <= is_branch_id;
@@ -764,7 +841,7 @@ module pipeline_core (
             exmem_rd_idx <= idex_rd_idx;
             exmem_reg_write_en <= idex_reg_write_en;
             exmem_wb_sel <= idex_wb_sel;
-            exmem_alu_res <= alu_res_ex;
+            exmem_alu_res <= exec_res_ex;
             exmem_acc_result <= acc_result_ex;
             exmem_store_data <= ex_rs2_val_fwd;
             exmem_store_rs2_idx <= idex_rs2_idx;
@@ -808,7 +885,7 @@ module pipeline_core (
         memwb_instr, exmem_instr, idex_instr, ifid_instr, if_instr_now
     };
     assign hazard_flags_comb = {
-        fib_busy_ex,
+        (fib_busy_ex || mdu_stall_ex),
         debug_halt,
         flush_idex_local,
         flush_ifid_local,

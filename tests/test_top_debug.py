@@ -43,6 +43,20 @@ XLSX_BATCH_CASES = [
     (9, 0x00004240, 0x00000000, 0x00000032),
     (9, 0x0000BF00, 0x00000000, 0x000000E4),
     (9, 0x00004099, 0x00000000, 0x00000024),
+    (10, 0xFFFFFFF9, 0x00000003, 0xFFFFFFEB),
+    (11, 0xFFFFFFFE, 0x80000000, 0x00000001),
+    (12, 0xFFFFFFFE, 0x80000000, 0xFFFFFFFF),
+    (13, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE),
+    (14, 0xFFFFFFF9, 0x00000003, 0xFFFFFFFE),
+    (14, 0x12345678, 0x00000000, 0xFFFFFFFF),
+    (14, 0x80000000, 0xFFFFFFFF, 0x80000000),
+    (15, 0xFFFFFFFE, 0x00000002, 0x7FFFFFFF),
+    (15, 0xFFFFFFFF, 0x00000000, 0xFFFFFFFF),
+    (16, 0xFFFFFFF9, 0x00000003, 0xFFFFFFFF),
+    (16, 0x12345678, 0x00000000, 0x12345678),
+    (16, 0x80000000, 0xFFFFFFFF, 0x00000000),
+    (17, 0xFFFFFFFE, 0x00000003, 0x00000002),
+    (17, 0xABCDEF01, 0x00000000, 0xABCDEF01),
 ]
 
 
@@ -105,7 +119,10 @@ async def run_case(dut, case_id, operand1, operand2, cycles):
 async def test_batch_service_single_cycle(dut):
     await reset_and_seed(dut, mode=0)
     for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
-        cycles = 120 if case_id == 6 else 80
+        # Multi-cycle ops need a larger budget: case 6 (fib accelerator),
+        # cases 10-13 (RV32M shift-add multiplier, ~33 cycles per mul),
+        # cases 14-17 (RV32M restoring divider, ~32 cycles per div/rem).
+        cycles = 160 if case_id in {6, 10, 11, 12, 13, 14, 15, 16, 17} else 80
         actual = await run_case(dut, case_id, operand1, operand2, cycles)
         assert actual == expected, (
             f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "
@@ -117,7 +134,7 @@ async def test_batch_service_single_cycle(dut):
 async def test_batch_service_pipeline(dut):
     await reset_and_seed(dut, mode=1)
     for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
-        cycles = 180 if case_id == 6 else 120
+        cycles = 220 if case_id in {6, 10, 11, 12, 13, 14, 15, 16, 17} else 120
         actual = await run_case(dut, case_id, operand1, operand2, cycles)
         assert actual == expected, (
             f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "

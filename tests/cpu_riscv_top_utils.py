@@ -193,6 +193,52 @@ def encode_and(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
            (7 << 12) | ((instr_rd & 0x1F) << 7) | 0x33
 
 
+def encode_mext(instr_rd: int, instr_rs1: int, instr_rs2: int, funct3: int) -> int:
+    """RV32M R-type instruction with funct7=0000001."""
+    return (1 << 25) | ((instr_rs2 & 0x1F) << 20) | ((instr_rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | ((instr_rd & 0x1F) << 7) | 0x33
+
+
+def encode_mul(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MUL instruction: mul rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 0)
+
+
+def encode_mulh(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULH instruction: mulh rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 1)
+
+
+def encode_mulhsu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULHSU instruction: mulhsu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 2)
+
+
+def encode_mulhu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """MULHU instruction: mulhu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 3)
+
+
+def encode_div(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """DIV instruction: div rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 4)
+
+
+def encode_divu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """DIVU instruction: divu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 5)
+
+
+def encode_rem(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """REM instruction: rem rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 6)
+
+
+def encode_remu(instr_rd: int, instr_rs1: int, instr_rs2: int) -> int:
+    """REMU instruction: remu rd, rs1, rs2"""
+    return encode_mext(instr_rd, instr_rs1, instr_rs2, 7)
+
+
 def encode_slli(instr_rd: int, instr_rs1: int, shamt: int) -> int:
     """SLLI instruction: slli rd, rs1, shamt"""
     return ((shamt & 0x1F) << 20) | ((instr_rs1 & 0x1F) << 15) | \
@@ -270,6 +316,38 @@ def encode_bltu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
 def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     """BGEU instruction: bgeu rs1, rs2, offset"""
     return _encode_btype(instr_rs1, instr_rs2, imm, 7)
+
+
+# ---------------- SYSTEM / CSR / trap ----------------
+
+def encode_ecall() -> int:
+    """ECALL: opcode=0x73, funct3=0, imm12=0x000"""
+    return 0x00000073
+
+
+def encode_mret() -> int:
+    """MRET: opcode=0x73, funct3=0, imm12=0x302"""
+    return 0x30200073
+
+
+def _encode_csr(rd: int, rs1: int, csr_addr: int, funct3: int) -> int:
+    return ((csr_addr & 0xFFF) << 20) | ((rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | ((rd & 0x1F) << 7) | 0x73
+
+
+def encode_csrrw(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRW rd, csr, rs1: rd <= csr_old, csr <= rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 1)
+
+
+def encode_csrrs(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRS rd, csr, rs1: rd <= csr_old, csr <= csr_old | rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 2)
+
+
+def encode_csrrc(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRC rd, csr, rs1: rd <= csr_old, csr <= csr_old & ~rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 3)
 
 
 async def reset_dut(dut, cycles: int = 5):

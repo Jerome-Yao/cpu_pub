@@ -26,6 +26,14 @@
 - `case7`: `.word 0x2005060B`，当前自定义 `popcount8`
 - `case8`: `.word 0x3005060B`，当前自定义 `fp16_classify`
 - `case9`: `.word 0x4005060B`，当前自定义 `fp16_q34`
+- `case10`: `.word 0x02B50633`，RV32M `mul`
+- `case11`: `.word 0x02B51633`，RV32M `mulh`
+- `case12`: `.word 0x02B52633`，RV32M `mulhsu`
+- `case13`: `.word 0x02B53633`，RV32M `mulhu`
+- `case14`: `.word 0x02B54633`，RV32M `div`
+- `case15`: `.word 0x02B55633`，RV32M `divu`
+- `case16`: `.word 0x02B56633`，RV32M `rem`
+- `case17`: `.word 0x02B57633`，RV32M `remu`
 
 ### `assembly/batch_test.hex`
 
@@ -224,7 +232,7 @@ TODO：如果 Difftest GUI 必须读取 PC、instruction、reg writeback、memor
 |---|---|---|
 | `test_instruction_memory.py` | `instruction_memory` | `$readmemh("batch_test.hex")` 初始化和 host write |
 | `test_data_memory.py` | `data_memory` | CPU/host 访问、同周期 host write 优先 |
-| `test_top_debug.py` | `TopDebugHarness` | host DMEM 写入 batch service 数据区，分别在 single-cycle 和 pipeline mode 下执行 case0-case9 |
+| `test_top_debug.py` | `TopDebugHarness` | host DMEM 写入 batch service 数据区，分别在 single-cycle 和 pipeline mode 下执行 case0-case17 |
 | `test_top_debug_uart_serial.py` | `TopDebug` | 板级 UART 串行收发路径，发送 `PING` 并接收 `PONG` |
 | `test_debug_controller_uart.py` | `DebugController` | UART 命令状态机：ping/halt/run/step/read reg/read PC/read-write IMEM/DMEM |
 
@@ -391,7 +399,7 @@ uv run python test_runner.py --all
 - single-cycle 和 pipeline 的 accelerator writeback 路径。
 - pipeline forwarding、load-use stall、memory wait-state、部分 branch/redirect 行为。
 - debug pause / step / continue / snapshot 的 RTL 级行为。
-- `TopDebugHarness` 下 batch service case0-case9 在 single-cycle 和 pipeline mode 的行为。
+- `TopDebugHarness` 下 batch service case0-case17 在 single-cycle 和 pipeline mode 的行为。
 - `DebugController` 命令状态机。
 - 板级 `TopDebug` UART `PING -> PONG` 串行路径。
 - `instruction_memory` 默认加载 `batch_test.hex`。

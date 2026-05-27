@@ -77,6 +77,18 @@ module single_cycle_core (
     wire ctrl_valid;
     wire acc_ctrl_valid;
     wire [3:0] acc_op;
+    wire mdu_ctrl_valid;
+    wire [2:0] mdu_op;
+    // SYSTEM / CSR / trap
+    wire        csr_ctrl_valid;
+    wire [1:0]  csr_op_w;
+    wire        is_ecall;
+    wire        is_mret;
+    wire [31:0] csr_rdata;
+    wire [31:0] mtvec_q;
+    wire [31:0] mepc_q;
+    wire        trap_pulse;
+    wire        mret_pulse;
     wire is_branch;
     wire is_jal;
     wire is_jalr;
@@ -113,6 +125,7 @@ module single_cycle_core (
     wire [31:0] alu_src1;
     wire [31:0] alu_res;
     wire alu_valid;
+    wire [31:0] exec_res;
 
     assign alu_src2 = src2_is_imm ? imm_out : rs2_val;
     assign alu_src1 = is_auipc ? pc_if : rs1_val;
@@ -150,6 +163,21 @@ module single_cycle_core (
     wire [31:0] fp16_q34_result;
     wire fp16_q34_done;
     wire fp16_q34_err;
+    wire [31:0] fp16_add_result;
+    wire        fp16_add_done;
+    wire        fp16_add_err;
+    wire [31:0] fp16_mul_result;
+    wire        fp16_mul_done;
+    wire        fp16_mul_err;
+
+    // ============================================================
+    // MULTIPLY/DIVIDE UNIT SIGNALS
+    // ============================================================
+    wire [31:0] mdu_result;
+    wire mdu_ready_unused;
+    wire mdu_done;
+    wire mdu_busy_unused;
+    wire mdu_stall;
 
     // ============================================================
     // WRITEBACK SIGNALS
@@ -187,26 +215,30 @@ module single_cycle_core (
     assign is_auipc  = dec_valid && (opcode == 7'b0010111);
     assign lsu_valid = is_load || is_store;
 
-    assign wb_sel = acc_ctrl_valid ? 3'b011 :
+    assign wb_sel = csr_ctrl_valid ? 3'b100 :
+                    acc_ctrl_valid ? 3'b011 :
                     is_load ? 3'b001 :
                     (is_jal || is_jalr) ? 3'b010 :
                     3'b000;
 
     assign wr_en = reg_write_en && ctrl_valid && dec_valid &&
                    (!is_load || lsu_done) &&
-                   (!acc_ctrl_valid || acc_done);
+                   (!acc_ctrl_valid || acc_done) &&
+                   (!mdu_ctrl_valid || mdu_done);
     assign retire_valid = instr_valid_if && dec_valid && (ctrl_valid || acc_ctrl_valid) &&
                           (!lsu_valid || lsu_done) &&
                           (!acc_ctrl_valid || acc_done) &&
+                          (!mdu_ctrl_valid || mdu_done) &&
                           fetch_en;
 
     assign wr_data = wb_data;
 
     assign fib_acc_pending = acc_ctrl_valid && (acc_op == 4'b0001);
     assign acc_stall = fib_acc_pending && !fib_done;
+    assign mdu_stall = mdu_ctrl_valid && !mdu_done;
 
     assign fetch_en = ~debug_halt | debug_step;
-    assign stall_if = acc_stall || lsu_stall;
+    assign stall_if = acc_stall || lsu_stall || mdu_stall;
     assign flush_if = redirect_valid;
 
     assign imem_valid = fetch_en;
@@ -244,8 +276,38 @@ module single_cycle_core (
         .src2_is_imm  (src2_is_imm),
         .ctrl_valid   (ctrl_valid),
         .acc_valid    (acc_ctrl_valid),
-        .acc_op       (acc_op)
+        .acc_op       (acc_op),
+        .mdu_valid    (mdu_ctrl_valid),
+        .mdu_op       (mdu_op),
+        .csr_valid    (csr_ctrl_valid),
+        .csr_op       (csr_op_w),
+        .is_ecall     (is_ecall),
+        .is_mret      (is_mret)
     );
+
+    // ----- CSR file integration -----
+    // CSRRW/S/C: csr_addr = instr[31:20], wdata = rs1. CSR commit happens only
+    // on retire to avoid spurious writes while the core is stalled.
+    csr_file u_csr (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .csr_addr   (imem_rdata[31:20]),
+        .csr_op     (csr_op_w),
+        .csr_wdata  (rs1_val),
+        .commit_en  (csr_ctrl_valid && retire_valid),
+        .csr_rdata  (csr_rdata),
+        .trap_valid (trap_pulse),
+        .trap_epc   (pc_if),
+        .trap_cause (32'h0000_000B),  // ecall from M-mode
+        .trap_tval  (32'h0000_0000),
+        .mret_valid (mret_pulse),
+        .mtvec_q    (mtvec_q),
+        .mepc_q     (mepc_q)
+    );
+
+    // ECALL and MRET fire when the SYSTEM instruction retires.
+    assign trap_pulse = is_ecall && retire_valid;
+    assign mret_pulse = is_mret  && retire_valid;
 
     regfile u_regfile (
         .clk       (clk),
@@ -279,6 +341,23 @@ module single_cycle_core (
         .result_valid (alu_valid)
     );
 
+    mdu_unit u_mdu (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .run_en     (fetch_en),
+        .mdu_valid  (mdu_ctrl_valid),
+        .mdu_op     (mdu_op),
+        .src1       (rs1_val),
+        .src2       (rs2_val),
+        .mdu_ready  (mdu_ready_unused),
+        .mdu_done   (mdu_done),
+        .mdu_busy   (mdu_busy_unused),
+        .mdu_result (mdu_result)
+    );
+
+    // Branch/jump unit produces its own redirect; trap/mret have priority above it.
+    wire        bju_redirect_valid;
+    wire [31:0] bju_redirect_pc;
     branch_jump_unit u_bju (
         .pc_curr        (pc_if),
         .rs1_val        (rs1_val),
@@ -289,10 +368,16 @@ module single_cycle_core (
         .is_jal         (is_jal),
         .is_jalr        (is_jalr),
         .branch_taken   (branch_taken),
-        .redirect_pc    (redirect_pc),
-        .redirect_valid (redirect_valid),
+        .redirect_pc    (bju_redirect_pc),
+        .redirect_valid (bju_redirect_valid),
         .link_pc        (link_pc)
     );
+
+    // Final fetch redirect priority: trap (ecall) > mret > branch/jump
+    assign redirect_valid = trap_pulse || mret_pulse || bju_redirect_valid;
+    assign redirect_pc    = trap_pulse ? mtvec_q :
+                            mret_pulse ? mepc_q  :
+                                         bju_redirect_pc;
 
     lsu u_lsu (
         .clk         (clk),
@@ -358,19 +443,46 @@ module single_cycle_core (
         .acc_err    (fp16_q34_err)
     );
 
-    assign acc_done = fib_done || popcount_done || fp16_classify_done || fp16_q34_done;
-    assign acc_result = fib_done ? fib_result :
-                        popcount_done ? popcount_result :
+    fp16_add_unit u_fp16_add (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_add_done),
+        .acc_result (fp16_add_result),
+        .acc_err    (fp16_add_err)
+    );
+
+    fp16_mul_unit u_fp16_mul (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_mul_done),
+        .acc_result (fp16_mul_result),
+        .acc_err    (fp16_mul_err)
+    );
+
+    assign acc_done = fib_done || popcount_done || fp16_classify_done ||
+                      fp16_q34_done || fp16_add_done || fp16_mul_done;
+    assign acc_result = fib_done           ? fib_result :
+                        popcount_done      ? popcount_result :
                         fp16_classify_done ? fp16_classify_result :
-                        fp16_q34_result;
-    assign acc_err_unused = fib_err || popcount_err || fp16_classify_err || fp16_q34_err;
+                        fp16_q34_done      ? fp16_q34_result :
+                        fp16_add_done      ? fp16_add_result :
+                                             fp16_mul_result;
+    assign acc_err_unused = fib_err || popcount_err || fp16_classify_err ||
+                            fp16_q34_err || fp16_add_err || fp16_mul_err;
+
+    assign exec_res = mdu_ctrl_valid ? mdu_result : alu_res;
 
     wb_mux u_wb (
         .wb_sel   (wb_sel),
-        .alu_res  (alu_res),
+        .alu_res  (exec_res),
         .lsu_res  (load_result),
         .link_res (link_pc),
         .acc_res  (acc_result),
+        .csr_res  (csr_rdata),
         .wb_data  (wb_data),
         .wb_valid (wb_valid)
     );
@@ -383,7 +495,7 @@ module single_cycle_core (
     };
     // Single-cycle core has no pipeline hazards, but it can still surface
     // observable execution holds and control redirects for debug snapshots.
-    assign hazard_flags = {4'b0000, debug_halt, redirect_valid, lsu_stall, acc_stall};
+    assign hazard_flags = {3'b000, mdu_stall, debug_halt, redirect_valid, lsu_stall, acc_stall};
     assign perf_cycle_cnt = perf_cycle_cnt_r;
     assign perf_inst_cnt = perf_inst_cnt_r;
 

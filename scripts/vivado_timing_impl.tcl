@@ -10,7 +10,7 @@ set part_name "xc7a35tcsg324-1"
 
 set tops {
     cpu_riscv_single_timing_wrapper
-    cpu_riscv_pipeline_timing_wrapper
+    
 }
 
 foreach top $tops {
