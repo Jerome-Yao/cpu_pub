@@ -318,6 +318,38 @@ def encode_bgeu(instr_rs1: int, instr_rs2: int, imm: int) -> int:
     return _encode_btype(instr_rs1, instr_rs2, imm, 7)
 
 
+# ---------------- SYSTEM / CSR / trap ----------------
+
+def encode_ecall() -> int:
+    """ECALL: opcode=0x73, funct3=0, imm12=0x000"""
+    return 0x00000073
+
+
+def encode_mret() -> int:
+    """MRET: opcode=0x73, funct3=0, imm12=0x302"""
+    return 0x30200073
+
+
+def _encode_csr(rd: int, rs1: int, csr_addr: int, funct3: int) -> int:
+    return ((csr_addr & 0xFFF) << 20) | ((rs1 & 0x1F) << 15) | \
+           ((funct3 & 0x7) << 12) | ((rd & 0x1F) << 7) | 0x73
+
+
+def encode_csrrw(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRW rd, csr, rs1: rd <= csr_old, csr <= rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 1)
+
+
+def encode_csrrs(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRS rd, csr, rs1: rd <= csr_old, csr <= csr_old | rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 2)
+
+
+def encode_csrrc(rd: int, csr_addr: int, rs1: int) -> int:
+    """CSRRC rd, csr, rs1: rd <= csr_old, csr <= csr_old & ~rs1"""
+    return _encode_csr(rd, rs1, csr_addr, 3)
+
+
 async def reset_dut(dut, cycles: int = 5):
     """Reset the CPU"""
     if hasattr(dut, "mode"):

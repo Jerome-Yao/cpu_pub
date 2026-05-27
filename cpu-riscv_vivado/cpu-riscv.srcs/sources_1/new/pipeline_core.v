@@ -187,6 +187,15 @@ module pipeline_core (
         .imm_sel     (imm_sel_id)
     );
 
+    // Pipeline mode does not yet implement the SYSTEM/CSR/ECALL fast-path.
+    // Outputs are wired to local wires that are ignored by the rest of the
+    // pipeline (any CSR encoding decodes as a no-op writeback). The SYSTEM
+    // instruction support is functionally delivered through single-cycle mode;
+    // pipeline-side trap handling is a future task.
+    wire        csr_valid_id_unused;
+    wire [1:0]  csr_op_id_unused;
+    wire        is_ecall_id_unused;
+    wire        is_mret_id_unused;
     controller u_ctrl (
         .instr        (ifid_instr),
         .alu_op       (alu_op_id),
@@ -196,7 +205,11 @@ module pipeline_core (
         .acc_valid    (acc_valid_id),
         .acc_op       (acc_op_id),
         .mdu_valid    (mdu_valid_id),
-        .mdu_op       (mdu_op_id)
+        .mdu_op       (mdu_op_id),
+        .csr_valid    (csr_valid_id_unused),
+        .csr_op       (csr_op_id_unused),
+        .is_ecall     (is_ecall_id_unused),
+        .is_mret      (is_mret_id_unused)
     );
 
     imm_gen u_imm (
@@ -247,6 +260,7 @@ module pipeline_core (
         .lsu_res  (memwb_load_result),
         .link_res (memwb_link_pc),
         .acc_res  (memwb_acc_result),
+        .csr_res  (32'h0000_0000),   // pipeline: CSR fast-path not yet wired
         .wb_data  (wb_data),
         .wb_valid (wb_valid)
     );

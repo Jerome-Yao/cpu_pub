@@ -32,6 +32,7 @@ RTL_SOURCES = [
     RTL_PATH / "imm_gen.v",
     RTL_PATH / "alu.v",
     RTL_PATH / "mdu_unit.v",
+    RTL_PATH / "csr_file.v",
     RTL_PATH / "branch_jump_unit.v",
     RTL_PATH / "lsu.v",
     RTL_PATH / "wb_mux.v",
@@ -79,6 +80,7 @@ INTEGRATION_TESTS = [
     "test_debug_mode",
     "test_benchmark_modes",
     "test_cpu_m_extension",
+    "test_cpu_ecall",
 ]
 
 # Unit tests that run against individual modules
@@ -122,6 +124,10 @@ UNIT_TESTS = {
     "test_mdu_unit": {
         "hdl_toplevel": "mdu_unit",
         "sources": [RTL_PATH / "mdu_unit.v"],
+    },
+    "test_csr_file": {
+        "hdl_toplevel": "csr_file",
+        "sources": [RTL_PATH / "csr_file.v"],
     },
     "test_fib_unit": {
         "hdl_toplevel": "fib_unit",

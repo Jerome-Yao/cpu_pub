@@ -38,7 +38,12 @@ module controller(
     output reg       acc_valid,
     output reg [3:0] acc_op,
     output reg       mdu_valid,
-    output reg [2:0] mdu_op
+    output reg [2:0] mdu_op,
+    // SYSTEM / CSR / trap decode (added for ecall + CSR support)
+    output reg       csr_valid,    // 1 = CSR instruction (rd write uses csr_old)
+    output reg [1:0] csr_op,       // 01=CSRRW, 10=CSRRS, 11=CSRRC, 00=read-only
+    output reg       is_ecall,
+    output reg       is_mret
 );
 
     always @(*) begin
@@ -46,6 +51,10 @@ module controller(
         acc_op = 4'b0000;
         mdu_valid = 1'b0;
         mdu_op = 3'b000;
+        csr_valid = 1'b0;
+        csr_op    = 2'b00;
+        is_ecall  = 1'b0;
+        is_mret   = 1'b0;
         case (instr[6:0])
             // R-type
             7'b0110011: begin
@@ -386,6 +395,52 @@ module controller(
                 ctrl_valid = 1'b1;
                 acc_valid = 1'b1;
                 acc_op = instr[31:28];
+            end
+
+            // SYSTEM: ecall / mret / CSRRW / CSRRS / CSRRC
+            // (Immediate-form CSR ops not implemented; minimum ecall subset only.)
+            7'b1110011: begin
+                case (instr[14:12])
+                    3'b000: begin  // PRIV: ecall / mret
+                        // Differentiate by imm12 (instr[31:20])
+                        // 0x000 = ECALL, 0x302 = MRET
+                        alu_op       = 4'b0000;
+                        reg_write_en = 1'b0;
+                        src2_is_imm  = 1'b0;
+                        ctrl_valid   = 1'b1;
+                        if (instr[31:20] == 12'h000)
+                            is_ecall = 1'b1;
+                        else if (instr[31:20] == 12'h302)
+                            is_mret = 1'b1;
+                    end
+                    3'b001: begin  // CSRRW
+                        alu_op       = 4'b0000;
+                        reg_write_en = 1'b1;       // rd <= csr_old
+                        src2_is_imm  = 1'b0;
+                        ctrl_valid   = 1'b1;
+                        csr_valid    = 1'b1;
+                        csr_op       = 2'b01;
+                    end
+                    3'b010: begin  // CSRRS
+                        alu_op       = 4'b0000;
+                        reg_write_en = 1'b1;
+                        src2_is_imm  = 1'b0;
+                        ctrl_valid   = 1'b1;
+                        csr_valid    = 1'b1;
+                        csr_op       = 2'b10;
+                    end
+                    3'b011: begin  // CSRRC
+                        alu_op       = 4'b0000;
+                        reg_write_en = 1'b1;
+                        src2_is_imm  = 1'b0;
+                        ctrl_valid   = 1'b1;
+                        csr_valid    = 1'b1;
+                        csr_op       = 2'b11;
+                    end
+                    default: begin
+                        {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+                    end
+                endcase
             end
 
             default: begin
