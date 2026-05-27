@@ -158,7 +158,9 @@ async def test_rv32m_cross_mode_results(dut):
         dmem = DMEMModel()
         load_program(imem, build_m_extension_program())
 
-        await run_program(dut, imem, dmem, 220)
+        # Each mul/div now takes ~33 cycles (shift-add multiplier + restoring divider),
+        # so this program needs ~500 cycles; pick 800 with generous margin.
+        await run_program(dut, imem, dmem, 800)
 
         for reg_idx, expected in expected_regs.items():
             actual = await read_reg(dut, reg_idx)

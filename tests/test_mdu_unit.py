@@ -17,6 +17,12 @@ def u32(value: int) -> int:
 
 
 async def drive_mdu(dut, op: int, src1: int, src2: int, run_en: int = 1) -> int:
+    """Drive an MDU op and clock until done.
+
+    With the structural shift-and-add multiplier all ops (mul + div) take
+    multiple cycles, so we loop until mdu_done is observed. run_en=0 is
+    expected to keep mdu_done = 0 (debug halt freezes progress).
+    """
     dut.clk.value = 0
     dut.rst_n.value = 1
     dut.run_en.value = run_en
@@ -27,10 +33,6 @@ async def drive_mdu(dut, op: int, src1: int, src2: int, run_en: int = 1) -> int:
     await Timer(1, unit="ns")
     if not run_en:
         assert int(dut.mdu_done.value) == 0
-        return int(dut.mdu_result.value)
-
-    if op in (MUL, MULH, MULHSU, MULHU):
-        assert int(dut.mdu_done.value) == 1
         return int(dut.mdu_result.value)
 
     for _ in range(40):
@@ -46,7 +48,7 @@ async def drive_mdu(dut, op: int, src1: int, src2: int, run_en: int = 1) -> int:
             dut.clk.value = 0
             await Timer(1, unit="ns")
             return result
-    raise AssertionError("MDU div/rem operation did not complete")
+    raise AssertionError("MDU operation did not complete")
 
 
 @cocotb.test()

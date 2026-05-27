@@ -119,7 +119,10 @@ async def run_case(dut, case_id, operand1, operand2, cycles):
 async def test_batch_service_single_cycle(dut):
     await reset_and_seed(dut, mode=0)
     for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
-        cycles = 160 if case_id in {6, 14, 15, 16, 17} else 80
+        # Multi-cycle ops need a larger budget: case 6 (fib accelerator),
+        # cases 10-13 (RV32M shift-add multiplier, ~33 cycles per mul),
+        # cases 14-17 (RV32M restoring divider, ~32 cycles per div/rem).
+        cycles = 160 if case_id in {6, 10, 11, 12, 13, 14, 15, 16, 17} else 80
         actual = await run_case(dut, case_id, operand1, operand2, cycles)
         assert actual == expected, (
             f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "
@@ -131,7 +134,7 @@ async def test_batch_service_single_cycle(dut):
 async def test_batch_service_pipeline(dut):
     await reset_and_seed(dut, mode=1)
     for case_id, operand1, operand2, expected in XLSX_BATCH_CASES:
-        cycles = 220 if case_id in {6, 14, 15, 16, 17} else 120
+        cycles = 220 if case_id in {6, 10, 11, 12, 13, 14, 15, 16, 17} else 120
         actual = await run_case(dut, case_id, operand1, operand2, cycles)
         assert actual == expected, (
             f"case{case_id} op1=0x{operand1:08X} op2=0x{operand2:08X}: "
