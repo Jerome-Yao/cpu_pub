@@ -163,6 +163,12 @@ module single_cycle_core (
     wire [31:0] fp16_q34_result;
     wire fp16_q34_done;
     wire fp16_q34_err;
+    wire [31:0] fp16_add_result;
+    wire        fp16_add_done;
+    wire        fp16_add_err;
+    wire [31:0] fp16_mul_result;
+    wire        fp16_mul_done;
+    wire        fp16_mul_err;
 
     // ============================================================
     // MULTIPLY/DIVIDE UNIT SIGNALS
@@ -437,12 +443,36 @@ module single_cycle_core (
         .acc_err    (fp16_q34_err)
     );
 
-    assign acc_done = fib_done || popcount_done || fp16_classify_done || fp16_q34_done;
-    assign acc_result = fib_done ? fib_result :
-                        popcount_done ? popcount_result :
+    fp16_add_unit u_fp16_add (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_add_done),
+        .acc_result (fp16_add_result),
+        .acc_err    (fp16_add_err)
+    );
+
+    fp16_mul_unit u_fp16_mul (
+        .acc_valid  (acc_ctrl_valid),
+        .acc_op     (acc_op),
+        .acc_src1   (rs1_val),
+        .acc_src2   (rs2_val),
+        .acc_done   (fp16_mul_done),
+        .acc_result (fp16_mul_result),
+        .acc_err    (fp16_mul_err)
+    );
+
+    assign acc_done = fib_done || popcount_done || fp16_classify_done ||
+                      fp16_q34_done || fp16_add_done || fp16_mul_done;
+    assign acc_result = fib_done           ? fib_result :
+                        popcount_done      ? popcount_result :
                         fp16_classify_done ? fp16_classify_result :
-                        fp16_q34_result;
-    assign acc_err_unused = fib_err || popcount_err || fp16_classify_err || fp16_q34_err;
+                        fp16_q34_done      ? fp16_q34_result :
+                        fp16_add_done      ? fp16_add_result :
+                                             fp16_mul_result;
+    assign acc_err_unused = fib_err || popcount_err || fp16_classify_err ||
+                            fp16_q34_err || fp16_add_err || fp16_mul_err;
 
     assign exec_res = mdu_ctrl_valid ? mdu_result : alu_res;
 

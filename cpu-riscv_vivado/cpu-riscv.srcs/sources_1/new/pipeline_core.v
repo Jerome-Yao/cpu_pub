@@ -398,6 +398,12 @@ module pipeline_core (
     wire [31:0] fp16_q34_result_ex;
     wire        fp16_q34_done_ex;
     wire        fp16_q34_err_ex;
+    wire [31:0] fp16_add_result_ex;
+    wire        fp16_add_done_ex;
+    wire        fp16_add_err_ex;
+    wire [31:0] fp16_mul_result_ex;
+    wire        fp16_mul_done_ex;
+    wire        fp16_mul_err_ex;
     wire        branch_taken_ex;
     wire        bju_redirect_valid_ex;
     wire [31:0] bju_redirect_pc_ex;
@@ -591,6 +597,26 @@ module pipeline_core (
         .acc_err    (fp16_q34_err_ex)
     );
 
+    fp16_add_unit u_fp16_add (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_add_done_ex),
+        .acc_result (fp16_add_result_ex),
+        .acc_err    (fp16_add_err_ex)
+    );
+
+    fp16_mul_unit u_fp16_mul (
+        .acc_valid  (idex_valid && idex_acc_valid),
+        .acc_op     (idex_acc_op),
+        .acc_src1   (ex_rs1_val_fwd),
+        .acc_src2   (ex_rs2_val_fwd),
+        .acc_done   (fp16_mul_done_ex),
+        .acc_result (fp16_mul_result_ex),
+        .acc_err    (fp16_mul_err_ex)
+    );
+
     fib_unit u_fib (
         .clk        (clk),
         .rst_n      (rst_n),
@@ -608,12 +634,16 @@ module pipeline_core (
     assign mdu_stall_ex = idex_valid && idex_mdu_valid && !mdu_done_ex;
     assign acc_stall_ex = fib_busy_ex || mdu_stall_ex;
 
-    assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex || fp16_q34_done_ex;
-    assign acc_result_ex = fib_done_ex ? fib_result_ex :
-                           popcount_done_ex ? popcount_result_ex :
+    assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex ||
+                         fp16_q34_done_ex || fp16_add_done_ex || fp16_mul_done_ex;
+    assign acc_result_ex = fib_done_ex           ? fib_result_ex :
+                           popcount_done_ex      ? popcount_result_ex :
                            fp16_classify_done_ex ? fp16_classify_result_ex :
-                           fp16_q34_result_ex;
-    assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex || fp16_q34_err_ex;
+                           fp16_q34_done_ex      ? fp16_q34_result_ex :
+                           fp16_add_done_ex      ? fp16_add_result_ex :
+                                                   fp16_mul_result_ex;
+    assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex ||
+                        fp16_q34_err_ex || fp16_add_err_ex || fp16_mul_err_ex;
 
     // ============================================================
     // MEM STAGE
