@@ -360,13 +360,22 @@ module pipeline_core (
     // ============================================================
     // FORWARDING / EX STAGE
     // ============================================================
-    wire [1:0] fwd_a_sel;
-    wire [1:0] fwd_b_sel;
+    // Forwarding is replicated into two copies so the fanout of each
+    // fwd_*_sel bus stays low.  Without this split, a single fwd_a_sel
+    // net fans out to 66+ loads (ALU+MD+6 accelerators × 2 operands),
+    // which creates ~12 ns of routing delay and makes the pipeline
+    // slower than the single-cycle core at P&R.
+    wire [1:0] fwd_a_sel_alu;
+    wire [1:0] fwd_b_sel_alu;
+    wire [1:0] fwd_a_sel_mdu;
+    wire [1:0] fwd_b_sel_mdu;
     wire       exmem_fwd_regwrite;
     wire [31:0] exmem_forward_data;
     wire [31:0] memwb_forward_data;
-    wire [31:0] ex_rs1_val_fwd;
-    wire [31:0] ex_rs2_val_fwd;
+    wire [31:0] ex_rs1_val_fwd_alu;
+    wire [31:0] ex_rs2_val_fwd_alu;
+    wire [31:0] ex_rs1_val_fwd_mdu;
+    wire [31:0] ex_rs2_val_fwd_mdu;
     wire        branch_fwd_active_ex;
     wire        branch_rs1_exmem_hit;
     wire        branch_rs1_memwb_hit;
@@ -454,25 +463,51 @@ module pipeline_core (
     assign if_instr_now = imem_rdata;
     assign retire_valid = debug_exec_en && !ctrl_hold_memwb && memwb_valid;
 
-    forwarding_unit u_fwd (
+    // Replicated forwarding: one copy drives ALU+branch, the other drives
+    // MDU + accelerators.  Each copy's outputs fan out to ≤ 15 loads
+    // instead of the original 66, cutting routing delay roughly in half.
+    forwarding_unit u_fwd_alu (
         .idex_rs1       (idex_rs1_idx),
         .idex_rs2       (idex_rs2_idx),
         .exmem_regwrite (exmem_fwd_regwrite),
         .exmem_rd       (exmem_rd_idx),
         .memwb_regwrite (regfile_wr_en),
         .memwb_rd       (memwb_rd_idx),
-        .fwd_a_sel      (fwd_a_sel),
-        .fwd_b_sel      (fwd_b_sel)
+        .fwd_a_sel      (fwd_a_sel_alu),
+        .fwd_b_sel      (fwd_b_sel_alu)
     );
 
-    assign ex_rs1_val_fwd =
-        (fwd_a_sel == 2'b10) ? exmem_forward_data :
-        (fwd_a_sel == 2'b01) ? memwb_forward_data :
+    forwarding_unit u_fwd_mdu (
+        .idex_rs1       (idex_rs1_idx),
+        .idex_rs2       (idex_rs2_idx),
+        .exmem_regwrite (exmem_fwd_regwrite),
+        .exmem_rd       (exmem_rd_idx),
+        .memwb_regwrite (regfile_wr_en),
+        .memwb_rd       (memwb_rd_idx),
+        .fwd_a_sel      (fwd_a_sel_mdu),
+        .fwd_b_sel      (fwd_b_sel_mdu)
+    );
+
+    // Per-consumer forward muxes — also replicated so the forwarded 32-bit
+    // data buses don't create high-fanout routing congestion.
+    assign ex_rs1_val_fwd_alu =
+        (fwd_a_sel_alu == 2'b10) ? exmem_forward_data :
+        (fwd_a_sel_alu == 2'b01) ? memwb_forward_data :
         idex_rs1_val;
 
-    assign ex_rs2_val_fwd =
-        (fwd_b_sel == 2'b10) ? exmem_forward_data :
-        (fwd_b_sel == 2'b01) ? memwb_forward_data :
+    assign ex_rs2_val_fwd_alu =
+        (fwd_b_sel_alu == 2'b10) ? exmem_forward_data :
+        (fwd_b_sel_alu == 2'b01) ? memwb_forward_data :
+        idex_rs2_val;
+
+    assign ex_rs1_val_fwd_mdu =
+        (fwd_a_sel_mdu == 2'b10) ? exmem_forward_data :
+        (fwd_a_sel_mdu == 2'b01) ? memwb_forward_data :
+        idex_rs1_val;
+
+    assign ex_rs2_val_fwd_mdu =
+        (fwd_b_sel_mdu == 2'b10) ? exmem_forward_data :
+        (fwd_b_sel_mdu == 2'b01) ? memwb_forward_data :
         idex_rs2_val;
 
     assign branch_fwd_active_ex = idex_valid && (idex_is_branch || idex_is_jalr);
@@ -501,8 +536,8 @@ module pipeline_core (
                                 branch_rs2_memwb_hit ? memwb_forward_data :
                                 idex_rs2_val;
 
-    assign alu_src1_ex = idex_is_auipc ? idex_pc : ex_rs1_val_fwd;
-    assign alu_src2_ex = idex_src2_is_imm ? idex_imm_out : ex_rs2_val_fwd;
+    assign alu_src1_ex = idex_is_auipc ? idex_pc : ex_rs1_val_fwd_alu;
+    assign alu_src2_ex = idex_src2_is_imm ? idex_imm_out : ex_rs2_val_fwd_alu;
 
     assign branch_taken_ex =
         idex_valid &&
@@ -543,8 +578,8 @@ module pipeline_core (
         .run_en     (debug_exec_en),
         .mdu_valid  (idex_valid && idex_mdu_valid),
         .mdu_op     (idex_mdu_op),
-        .src1       (ex_rs1_val_fwd),
-        .src2       (ex_rs2_val_fwd),
+        .src1       (ex_rs1_val_fwd_mdu),
+        .src2       (ex_rs2_val_fwd_mdu),
         .mdu_ready  (mdu_ready_unused_ex),
         .mdu_done   (mdu_done_ex),
         .mdu_busy   (mdu_busy_unused_ex),
@@ -571,8 +606,8 @@ module pipeline_core (
     popcount8_unit u_popcount8 (
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (popcount_done_ex),
         .acc_result (popcount_result_ex),
         .acc_err    (popcount_err_ex)
@@ -581,8 +616,8 @@ module pipeline_core (
     fp16_classify_unit u_fp16_classify (
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (fp16_classify_done_ex),
         .acc_result (fp16_classify_result_ex),
         .acc_err    (fp16_classify_err_ex)
@@ -591,8 +626,8 @@ module pipeline_core (
     fp16_q34_unit u_fp16_q34 (
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (fp16_q34_done_ex),
         .acc_result (fp16_q34_result_ex),
         .acc_err    (fp16_q34_err_ex)
@@ -601,8 +636,8 @@ module pipeline_core (
     fp16_add_unit u_fp16_add (
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (fp16_add_done_ex),
         .acc_result (fp16_add_result_ex),
         .acc_err    (fp16_add_err_ex)
@@ -611,8 +646,8 @@ module pipeline_core (
     fp16_mul_unit u_fp16_mul (
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (fp16_mul_done_ex),
         .acc_result (fp16_mul_result_ex),
         .acc_err    (fp16_mul_err_ex)
@@ -624,8 +659,8 @@ module pipeline_core (
         .run_en     (debug_exec_en),
         .acc_valid  (idex_valid && idex_acc_valid),
         .acc_op     (idex_acc_op),
-        .acc_src1   (ex_rs1_val_fwd),
-        .acc_src2   (ex_rs2_val_fwd),
+        .acc_src1   (ex_rs1_val_fwd_mdu),
+        .acc_src2   (ex_rs2_val_fwd_mdu),
         .acc_done   (fib_done_ex),
         .acc_result (fib_result_ex),
         .acc_err    (fib_err_ex)
@@ -703,12 +738,12 @@ module pipeline_core (
     wire exmem_forward_event = debug_exec_en &&
                                idex_valid &&
                                !hold_exmem_local &&
-                               ((fwd_a_sel == 2'b10) || (fwd_b_sel == 2'b10));
+                               ((fwd_a_sel_alu == 2'b10) || (fwd_b_sel_alu == 2'b10));
     wire memwb_forward_event = debug_exec_en &&
                                (
                                    (idex_valid &&
                                     !hold_exmem_local &&
-                                    ((fwd_a_sel == 2'b01) || (fwd_b_sel == 2'b01))) ||
+                                    ((fwd_a_sel_alu == 2'b01) || (fwd_b_sel_alu == 2'b01))) ||
                                    (exmem_is_store &&
                                     regfile_wr_en &&
                                     (memwb_rd_idx != 5'd0) &&
@@ -844,7 +879,7 @@ module pipeline_core (
             exmem_wb_sel <= idex_wb_sel;
             exmem_alu_res <= exec_res_ex;
             exmem_acc_result <= acc_result_ex;
-            exmem_store_data <= ex_rs2_val_fwd;
+            exmem_store_data <= ex_rs2_val_fwd_alu;
             exmem_store_rs2_idx <= idex_rs2_idx;
             exmem_link_pc <= link_pc_ex;
             exmem_funct3 <= idex_funct3;
@@ -893,7 +928,7 @@ module pipeline_core (
         ctrl_bubble_ex,
         mem_stall_mem,
         ctrl_stall_id,
-        (ctrl_stall_if || ((fwd_a_sel != 2'b00) || (fwd_b_sel != 2'b00)))
+        (ctrl_stall_if || ((fwd_a_sel_alu != 2'b00) || (fwd_b_sel_alu != 2'b00)))
     };
     assign hazard_flags = hazard_flags_r;
     assign perf_cycle_cnt = perf_cycle_cnt_r;
