@@ -35,7 +35,9 @@ module calculator_fsm (
             8'h3E: decode_scancode = 4'd8;   // 8
             8'h46: decode_scancode = 4'd9;   // 9
             8'h79: decode_scancode = 4'd10;  // + (numpad)
+            8'h55: decode_scancode = 4'd10;  // = key → + (Shift+=)
             8'h7B: decode_scancode = 4'd11;  // - (numpad)
+            8'h4E: decode_scancode = 4'd11;  // - (main keyboard)
             8'h7C: decode_scancode = 4'd12;  // * (numpad)
             8'h4A: decode_scancode = 4'd13;  // / (slash / numpad /)
             8'h5A: decode_scancode = 4'd14;  // Enter
@@ -56,6 +58,8 @@ module calculator_fsm (
     reg [1:0] op;         // 0=+, 1=-, 2=*, 3=/
     reg [1:0] d1_count;   // digit count for num1 (0-2)
     reg [1:0] d2_count;   // digit count for num2 (0-2)
+    reg       f0_seen;    // break-code prefix (0xF0)
+    reg       e0_seen;    // extended-key prefix (0xE0)
 
     wire [3:0] decoded;
     assign decoded = decode_scancode(keycode);
@@ -63,6 +67,14 @@ module calculator_fsm (
     wire is_digit   = (decoded <= 4'd9);
     wire is_op      = (decoded >= 4'd10 && decoded <= 4'd13);
     wire is_enter   = (decoded == 4'd14);
+
+    // Modifier keys to ignore (don't reset FSM)
+    wire is_modifier = (keycode == 8'h11) ||  // Alt
+                       (keycode == 8'h12) ||  // Shift left
+                       (keycode == 8'h14) ||  // Ctrl
+                       (keycode == 8'h58) ||  // Caps Lock
+                       (keycode == 8'h59) ||  // Shift right
+                       (keycode == 8'h77);    // Num Lock
 
     // ── Computation ──────────────────────────────────────────────
     wire [13:0] compute_result;
@@ -83,10 +95,27 @@ module calculator_fsm (
             d2_count <= 2'd0;
             result  <= 14'd0;
             result_valid <= 1'b0;
+            f0_seen <= 1'b0;
+            e0_seen <= 1'b0;
         end else begin
             result_valid <= 1'b0;  // default: pulse
 
             if (key_valid) begin
+                // ── Break-code / extended-key prefix handling ────
+                if (keycode == 8'hF0) begin
+                    f0_seen <= 1'b1;
+                end else if (f0_seen) begin
+                    f0_seen <= 1'b0;  // break code byte → ignore
+                end else if (keycode == 8'hE0) begin
+                    e0_seen <= 1'b1;
+                end else if (e0_seen) begin
+                    e0_seen <= 1'b0;  // extended key byte → ignore
+                end else if (is_modifier) begin
+                    // modifier key → ignore, don't reset FSM
+                end else begin
+                    // Clean up any stale flags
+                    f0_seen <= 1'b0;
+                    e0_seen <= 1'b0;
                 case (state)
                     S_IDLE: begin
                         if (is_digit) begin
@@ -154,9 +183,10 @@ module calculator_fsm (
 
                     default: state <= S_IDLE;
                 endcase
-            end
-        end
-    end
+                end  // else (non-break, non-modifier)
+            end  // if (key_valid)
+        end  // else (not reset)
+    end  // always
 
     assign state_out = state;
 
