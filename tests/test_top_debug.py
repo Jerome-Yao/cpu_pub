@@ -80,6 +80,10 @@ async def host_write(dut, addr, data):
 async def reset_and_seed(dut, mode):
     dut.mode.value = mode
     dut.uart_rx.value = 1
+    if hasattr(dut, 'ps2_clk'):
+        dut.ps2_clk.value = 1
+    if hasattr(dut, 'ps2_data'):
+        dut.ps2_data.value = 1
     dut.host_imem_we.value = 0
     dut.host_imem_addr.value = 0
     dut.host_imem_wdata.value = 0

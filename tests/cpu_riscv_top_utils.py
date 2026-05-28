@@ -22,18 +22,53 @@ class IMEMModel:
 
 
 class DMEMModel:
-    """Data memory model for testing"""
+    """Data memory model with MMIO support for testing"""
+
+    MMIO_BASE = 0xFFFF0000
+    KEYBOARD_DATA   = 0x0
+    KEYBOARD_STATUS = 0x4
+    LED_CTRL        = 0x8
 
     def __init__(self):
         self.memory = {}
+        self.keycode_queue = []
+        self.led_state = 0
+
+    def _is_mmio(self, address: int) -> bool:
+        return (address >> 16) == 0xFFFF
+
+    def _handle_mmio_read(self, address: int) -> int:
+        offset = address & 0xF
+        if offset == self.KEYBOARD_DATA:
+            key_valid = 1 if self.keycode_queue else 0
+            keycode = self.keycode_queue[0] if self.keycode_queue else 0
+            if self.keycode_queue:
+                self.keycode_queue.pop(0)
+            return (key_valid << 8) | keycode
+        elif offset == self.KEYBOARD_STATUS:
+            return 1 if self.keycode_queue else 0
+        elif offset == self.LED_CTRL:
+            return self.led_state & 0x3F
+        return 0
+
+    def _handle_mmio_write(self, address: int, data: int):
+        offset = address & 0xF
+        if offset == self.LED_CTRL:
+            self.led_state = data & 0x3F
+
+    def queue_keycode(self, keycode: int):
+        self.keycode_queue.append(keycode & 0xFF)
 
     def read(self, address: int) -> int:
-        """Read 32-bit word at address"""
+        if self._is_mmio(address):
+            return self._handle_mmio_read(address)
         aligned = address & 0xFFFFFFFC
         return self.memory.get(aligned, 0x00000000)
 
     def write(self, address: int, data: int):
-        """Write 32-bit word at address"""
+        if self._is_mmio(address):
+            self._handle_mmio_write(address, data)
+            return
         aligned = address & 0xFFFFFFFC
         self.memory[aligned] = data & 0xFFFFFFFF
 
