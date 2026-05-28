@@ -232,7 +232,8 @@ module TopDebugSystem #(
     assign uart_pause_req = uart_cpu_halt & ~uart_cpu_halt_d;
     assign uart_continue_req = ~uart_cpu_halt & uart_cpu_halt_d;
     assign uart_step_req = uart_cpu_halt & uart_cpu_step & ~uart_cpu_step_d;
-    assign cpu_rst_n = rst_n & ~uart_cpu_reset;
+    assign cpu_rst_n = rst_n;  // FIXME: bypass uart_cpu_reset for debug
+    // assign cpu_rst_n = rst_n & ~uart_cpu_reset;
 
     assign effective_host_imem_we = uart_inst_dbg_en ? uart_inst_wr_en : host_imem_we;
     assign effective_host_imem_addr = uart_inst_dbg_en ? uart_inst_dbg_addr : host_imem_addr;
