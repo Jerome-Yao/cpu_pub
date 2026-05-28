@@ -1,26 +1,23 @@
 `timescale 1ns / 1ps
-// Vivado timing wrapper for the 5-stage pipeline core.
+// Vivado timing wrapper for the 5-stage pipeline core — pin-minimal flavor.
 //
-// Same anti-DCE story as the single-cycle wrapper: without external input
-// pins driving the memories and without an output port that observes the
-// regfile, Vivado constant-folds the whole datapath and the reported Fmax
-// becomes meaningless. See cpu_riscv_single_timing_wrapper.v for details.
+// Same anti-DCE and pin-budget story as the single-cycle wrapper.
 //
-// The pipeline wrapper keeps SYNCHRONOUS imem/dmem reads so the BRAM output
-// register naturally lands at the IF/ID stage boundary -- this is the right
-// model for a pipelined CPU.
+// Memory keeps SYNCHRONOUS read (BRAM output register at IF/ID boundary)
+// because that is the right model for a pipelined CPU.
+//
+// Port budget: 1 clk + 1 rst_n + 1 imem_runtime_xor + 1 dmem_runtime_xor
+//              + 32 perf_cycle_cnt + 32 perf_inst_cnt + 1 dbg_rf_xor
+//            = 69 pins → fits xc7a35tcsg324-1 (210).
 
 module cpu_riscv_pipeline_timing_wrapper (
     input  wire        clk,
     input  wire        rst_n,
-    input  wire [31:0] imem_runtime_xor,
-    input  wire [31:0] dmem_runtime_xor,
-    output wire [31:0] dbg_pc,
-    output wire        dbg_halted,
-    output wire [31:0] dbg_reg_data,
-    output wire [31:0] dbg_rf_xor,
+    input  wire        imem_runtime_xor,
+    input  wire        dmem_runtime_xor,
     output wire [31:0] perf_cycle_cnt,
-    output wire [31:0] perf_inst_cnt
+    output wire [31:0] perf_inst_cnt,
+    output wire        dbg_rf_xor
 );
 
     localparam MEM_WORDS = 256;
@@ -36,11 +33,13 @@ module cpu_riscv_pipeline_timing_wrapper (
     wire        dmem_valid;
     wire        dmem_ready;
 
-    wire [4:0] dbg_reg_addr = dbg_pc[6:2];
+    wire [31:0] dbg_pc_unused;
+    wire        dbg_halted_unused;
+    wire [31:0] dbg_reg_data_unused;
     wire [1023:0] rf_snapshot_bus;
-    wire [159:0]  stage_pc_bus;
-    wire [159:0]  stage_instr_bus;
-    wire [7:0]    hazard_flags;
+    wire [159:0]  stage_pc_bus_unused;
+    wire [159:0]  stage_instr_bus_unused;
+    wire [7:0]    hazard_flags_unused;
 
     wire [31:0] pipe_perf_cycle_cnt;
     wire [31:0] pipe_perf_inst_cnt;
@@ -66,14 +65,14 @@ module cpu_riscv_pipeline_timing_wrapper (
         .dmem_ready     (dmem_ready),
         .debug_halt     (1'b0),
         .debug_step     (1'b0),
-        .dbg_pc         (dbg_pc),
-        .dbg_halted     (dbg_halted),
-        .dbg_reg_addr   (dbg_reg_addr),
-        .dbg_reg_data   (dbg_reg_data),
+        .dbg_pc         (dbg_pc_unused),
+        .dbg_halted     (dbg_halted_unused),
+        .dbg_reg_addr   (5'b0),
+        .dbg_reg_data   (dbg_reg_data_unused),
         .rf_snapshot_bus(rf_snapshot_bus),
-        .stage_pc_bus   (stage_pc_bus),
-        .stage_instr_bus(stage_instr_bus),
-        .hazard_flags   (hazard_flags),
+        .stage_pc_bus   (stage_pc_bus_unused),
+        .stage_instr_bus(stage_instr_bus_unused),
+        .hazard_flags   (hazard_flags_unused),
         .perf_cycle_cnt (pipe_perf_cycle_cnt),
         .perf_inst_cnt  (pipe_perf_inst_cnt),
         .perf_stall_cnt (pipe_perf_stall_cnt),
@@ -84,8 +83,7 @@ module cpu_riscv_pipeline_timing_wrapper (
         .perf_forward_memwb_cnt (pipe_perf_forward_memwb_cnt)
     );
 
-    // XOR-fold all of the secondary counters into perf_cycle_cnt so they are
-    // not optimized away under keep_hierarchy; primary counts pass through.
+    // XOR-fold all extra counters into perf_cycle_cnt so they survive.
     assign perf_cycle_cnt = pipe_perf_cycle_cnt ^
                             pipe_perf_stall_cnt ^
                             pipe_perf_load_use_stall_cnt ^
@@ -106,10 +104,11 @@ module cpu_riscv_pipeline_timing_wrapper (
     reg [31:0] imem_rdata_q;
     reg [31:0] dmem_rdata_q;
 
-    // XOR the registered output with the external port so Vivado cannot
-    // constant-fold the memory contents.
-    assign imem_rdata = imem_rdata_q ^ imem_runtime_xor;
-    assign dmem_rdata = dmem_rdata_q ^ dmem_runtime_xor;
+    wire [31:0] imem_xor_vec = {32{imem_runtime_xor}};
+    wire [31:0] dmem_xor_vec = {32{dmem_runtime_xor}};
+
+    assign imem_rdata = imem_rdata_q ^ imem_xor_vec;
+    assign dmem_rdata = dmem_rdata_q ^ dmem_xor_vec;
     assign dmem_ready = 1'b1;
 
     integer i;
@@ -131,15 +130,24 @@ module cpu_riscv_pipeline_timing_wrapper (
         end
     end
 
-    // Force the whole regfile to be observed -- otherwise the WB chain is
-    // pruned. See single-cycle wrapper for the rationale.
-    reg [31:0] rf_xor;
-    integer k;
-    always @(*) begin
-        rf_xor = 32'b0;
-        for (k = 0; k < 32; k = k + 1)
-            rf_xor = rf_xor ^ rf_snapshot_bus[k*32 +: 32];
-    end
-    assign dbg_rf_xor = rf_xor;
+    // ---------------- Regfile observer (single-bit) ---------------
+    wire [31:0] rf_xor_word;
+    assign rf_xor_word = rf_snapshot_bus[1023:992] ^ rf_snapshot_bus[991:960] ^
+                         rf_snapshot_bus[959:928]  ^ rf_snapshot_bus[927:896] ^
+                         rf_snapshot_bus[895:864]  ^ rf_snapshot_bus[863:832] ^
+                         rf_snapshot_bus[831:800]  ^ rf_snapshot_bus[799:768] ^
+                         rf_snapshot_bus[767:736]  ^ rf_snapshot_bus[735:704] ^
+                         rf_snapshot_bus[703:672]  ^ rf_snapshot_bus[671:640] ^
+                         rf_snapshot_bus[639:608]  ^ rf_snapshot_bus[607:576] ^
+                         rf_snapshot_bus[575:544]  ^ rf_snapshot_bus[543:512] ^
+                         rf_snapshot_bus[511:480]  ^ rf_snapshot_bus[479:448] ^
+                         rf_snapshot_bus[447:416]  ^ rf_snapshot_bus[415:384] ^
+                         rf_snapshot_bus[383:352]  ^ rf_snapshot_bus[351:320] ^
+                         rf_snapshot_bus[319:288]  ^ rf_snapshot_bus[287:256] ^
+                         rf_snapshot_bus[255:224]  ^ rf_snapshot_bus[223:192] ^
+                         rf_snapshot_bus[191:160]  ^ rf_snapshot_bus[159:128] ^
+                         rf_snapshot_bus[127:96]   ^ rf_snapshot_bus[95:64]   ^
+                         rf_snapshot_bus[63:32]    ^ rf_snapshot_bus[31:0];
+    assign dbg_rf_xor = ^rf_xor_word;
 
 endmodule

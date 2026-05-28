@@ -1,40 +1,32 @@
 `timescale 1ns / 1ps
-// Vivado timing wrapper for the single-cycle core.
+// Vivado timing wrapper for the single-cycle core — pin-minimal flavor.
 //
 // This wrapper exposes the textbook single-cycle long combinational path
-//
 //   pc_if -> imem -> decode -> ALU -> wb_mux -> regfile.D
+// to setup analysis without blowing the FPGA I/O budget.
 //
-// to setup analysis. Two anti-DCE knobs are required because Vivado is very
-// aggressive about constant-folding when memories have only initial values:
+// Anti-DCE strategy:
+//   imem_runtime_xor / dmem_runtime_xor are single-bit input pins that are
+//   replicated across all 32 bits of the memory read data.  Vivado cannot
+//   prove the memory contents are constant, so the full datapath survives.
 //
-//  1. `imem_runtime_xor` / `dmem_runtime_xor` are 32-bit input pins that get
-//     XOR-ed into the memory read outputs. Drive them to 0 at the constraint
-//     level and behaviour is identical to a normal RAM read, but synthesis
-//     cannot prove the imem/dmem contents are constants, so the whole
-//     datapath downstream of imem_rdata must be preserved.
+//   dbg_rf_xor is a single-bit XOR-fold of all 32 architectural registers —
+//   a tiny observer that still forces the WB chain to produce correct values.
 //
-//  2. `dbg_rf_xor` exposes an XOR-fold of every architectural register in
-//     the regfile. Because that output depends on the entire writeback chain,
-//     synthesis must compute wb_data correctly, which in turn forces
-//     decode -> ALU -> wb_mux to stay alive.
+//   DONT_TOUCH on both memory arrays is a belt-and-suspenders measure.
 //
-// Without these knobs Vivado prunes everything except the PC adder and the
-// perf counter, making the reported Fmax meaningless (>300 MHz).
+// Port budget (xc7a35tcsg324-1 has 210 user I/O):
+//   1 clk + 1 rst_n + 1 imem_runtime_xor + 1 dmem_runtime_xor
+//   + 32 perf_cycle_cnt + 32 perf_inst_cnt + 1 dbg_rf_xor = 69 pins.
 
 module cpu_riscv_single_timing_wrapper (
     input  wire        clk,
     input  wire        rst_n,
-    // Anti-DCE inputs: drive to 0 externally; their presence prevents the
-    // synthesizer from folding the imem/dmem contents into constants.
-    input  wire [31:0] imem_runtime_xor,
-    input  wire [31:0] dmem_runtime_xor,
-    output wire [31:0] dbg_pc,
-    output wire        dbg_halted,
-    output wire [31:0] dbg_reg_data,
-    output wire [31:0] dbg_rf_xor,
+    input  wire        imem_runtime_xor,
+    input  wire        dmem_runtime_xor,
     output wire [31:0] perf_cycle_cnt,
-    output wire [31:0] perf_inst_cnt
+    output wire [31:0] perf_inst_cnt,
+    output wire        dbg_rf_xor
 );
 
     localparam MEM_WORDS = 256;
@@ -50,11 +42,13 @@ module cpu_riscv_single_timing_wrapper (
     wire        dmem_valid;
     wire        dmem_ready;
 
-    wire [4:0] dbg_reg_addr = dbg_pc[6:2];
+    wire [31:0] dbg_pc_unused;
+    wire        dbg_halted_unused;
+    wire [31:0] dbg_reg_data_unused;
     wire [1023:0] rf_snapshot_bus;
-    wire [159:0]  stage_pc_bus;
-    wire [159:0]  stage_instr_bus;
-    wire [7:0]    hazard_flags;
+    wire [159:0]  stage_pc_bus_unused;
+    wire [159:0]  stage_instr_bus_unused;
+    wire [7:0]    hazard_flags_unused;
 
     (* keep_hierarchy = "yes" *)
     single_cycle_core u_single_cycle_core (
@@ -71,21 +65,19 @@ module cpu_riscv_single_timing_wrapper (
         .dmem_ready     (dmem_ready),
         .debug_halt     (1'b0),
         .debug_step     (1'b0),
-        .dbg_pc         (dbg_pc),
-        .dbg_halted     (dbg_halted),
-        .dbg_reg_addr   (dbg_reg_addr),
-        .dbg_reg_data   (dbg_reg_data),
+        .dbg_pc         (dbg_pc_unused),
+        .dbg_halted     (dbg_halted_unused),
+        .dbg_reg_addr   (5'b0),
+        .dbg_reg_data   (dbg_reg_data_unused),
         .rf_snapshot_bus(rf_snapshot_bus),
-        .stage_pc_bus   (stage_pc_bus),
-        .stage_instr_bus(stage_instr_bus),
-        .hazard_flags   (hazard_flags),
+        .stage_pc_bus   (stage_pc_bus_unused),
+        .stage_instr_bus(stage_instr_bus_unused),
+        .hazard_flags   (hazard_flags_unused),
         .perf_cycle_cnt (perf_cycle_cnt),
         .perf_inst_cnt  (perf_inst_cnt)
     );
 
-    // ---------------- Async-read distributed RAM ---------------------------
-    // The DONT_TOUCH attribute, plus the XOR with imem_runtime_xor on the
-    // read path, defeats Vivado's constant-folding of the memory contents.
+    // ---------------- Async-read distributed RAM ------------------
     (* DONT_TOUCH = "true", ram_style = "distributed" *)
     reg [31:0] imem [0:MEM_WORDS-1];
     (* DONT_TOUCH = "true", ram_style = "distributed" *)
@@ -94,10 +86,13 @@ module cpu_riscv_single_timing_wrapper (
     wire [7:0] imem_word_addr = imem_addr[9:2];
     wire [7:0] dmem_word_addr = dmem_addr[9:2];
 
-    // Combinational reads -- gated only by an XOR against an external port to
-    // stop synthesis from treating the memory output as a known constant.
-    assign imem_rdata = imem[imem_word_addr] ^ imem_runtime_xor;
-    assign dmem_rdata = dmem[dmem_word_addr] ^ dmem_runtime_xor;
+    // Single-bit XOR replicated 32× → all 32 data bits depend on the
+    // unknown external pin → no constant folding possible.
+    wire [31:0] imem_xor_vec = {32{imem_runtime_xor}};
+    wire [31:0] dmem_xor_vec = {32{dmem_runtime_xor}};
+
+    assign imem_rdata = imem[imem_word_addr] ^ imem_xor_vec;
+    assign dmem_rdata = dmem[dmem_word_addr] ^ dmem_xor_vec;
     assign dmem_ready = 1'b1;
 
     integer i;
@@ -108,23 +103,31 @@ module cpu_riscv_single_timing_wrapper (
         end
     end
 
-    // dmem writes still clocked so regfile.D remains the only synchronous
-    // endpoint of the long combinational chain.
     always @(posedge clk) begin
         if (dmem_valid && dmem_we)
             dmem[dmem_word_addr] <= dmem_wdata;
     end
 
-    // ---------------- Force the whole regfile to be observed --------------
-    // Without an output that depends on the WB chain, synthesis sees no
-    // observable consumer of regfile.D and prunes the whole datapath.
-    reg [31:0] rf_xor;
-    integer k;
-    always @(*) begin
-        rf_xor = 32'b0;
-        for (k = 0; k < 32; k = k + 1)
-            rf_xor = rf_xor ^ rf_snapshot_bus[k*32 +: 32];
-    end
-    assign dbg_rf_xor = rf_xor;
+    // ---------------- Regfile observer (single-bit) ---------------
+    // XOR fold of all 32 regs → 1 output bit. Existence forces the WB
+    // chain to be preserved by synthesis.
+    wire [31:0] rf_xor_word;
+    assign rf_xor_word = rf_snapshot_bus[1023:992] ^ rf_snapshot_bus[991:960] ^
+                         rf_snapshot_bus[959:928]  ^ rf_snapshot_bus[927:896] ^
+                         rf_snapshot_bus[895:864]  ^ rf_snapshot_bus[863:832] ^
+                         rf_snapshot_bus[831:800]  ^ rf_snapshot_bus[799:768] ^
+                         rf_snapshot_bus[767:736]  ^ rf_snapshot_bus[735:704] ^
+                         rf_snapshot_bus[703:672]  ^ rf_snapshot_bus[671:640] ^
+                         rf_snapshot_bus[639:608]  ^ rf_snapshot_bus[607:576] ^
+                         rf_snapshot_bus[575:544]  ^ rf_snapshot_bus[543:512] ^
+                         rf_snapshot_bus[511:480]  ^ rf_snapshot_bus[479:448] ^
+                         rf_snapshot_bus[447:416]  ^ rf_snapshot_bus[415:384] ^
+                         rf_snapshot_bus[383:352]  ^ rf_snapshot_bus[351:320] ^
+                         rf_snapshot_bus[319:288]  ^ rf_snapshot_bus[287:256] ^
+                         rf_snapshot_bus[255:224]  ^ rf_snapshot_bus[223:192] ^
+                         rf_snapshot_bus[191:160]  ^ rf_snapshot_bus[159:128] ^
+                         rf_snapshot_bus[127:96]   ^ rf_snapshot_bus[95:64]   ^
+                         rf_snapshot_bus[63:32]    ^ rf_snapshot_bus[31:0];
+    assign dbg_rf_xor = ^rf_xor_word;
 
 endmodule
