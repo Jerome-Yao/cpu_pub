@@ -10,6 +10,12 @@ module TopDebug (
     input wire ps2_clk,
     input wire ps2_data,
     output wire [5:0] led,
+    output wire [6:0]  seg0,
+    output wire        seg0_dp,
+    output wire [3:0]  dig0_sel,
+    output wire [6:0]  seg1,
+    output wire        seg1_dp,
+    output wire [3:0]  dig1_sel,
 
     // Debug LEDs (D2_0~D2_7) for calculator FSM state
     output wire [7:0] dbg_led
