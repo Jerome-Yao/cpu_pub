@@ -41,6 +41,24 @@ set_property IOSTANDARD LVCMOS33 [get_ports {led[4]}]
 set_property PACKAGE_PIN H5 [get_ports {led[5]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {led[5]}]
 
+# ── Debug LEDs D2_0 ~ D2_7 ───────────────────────────────────────
+set_property PACKAGE_PIN K2 [get_ports {dbg_led[0]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[0]}]
+set_property PACKAGE_PIN J2 [get_ports {dbg_led[1]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[1]}]
+set_property PACKAGE_PIN J3 [get_ports {dbg_led[2]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[2]}]
+set_property PACKAGE_PIN H4 [get_ports {dbg_led[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[3]}]
+set_property PACKAGE_PIN J4 [get_ports {dbg_led[4]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[4]}]
+set_property PACKAGE_PIN G3 [get_ports {dbg_led[5]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[5]}]
+set_property PACKAGE_PIN G4 [get_ports {dbg_led[6]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[6]}]
+set_property PACKAGE_PIN F6 [get_ports {dbg_led[7]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {dbg_led[7]}]
+
 # ── 7-segment display block 0 (DN0) ─────────────────────────────
 # seg0[6:0] = {A,B,C,D,E,F,G}
 set_property PACKAGE_PIN B4 [get_ports {seg0[6]}]

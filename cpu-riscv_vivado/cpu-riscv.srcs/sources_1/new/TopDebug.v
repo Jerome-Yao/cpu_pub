@@ -10,12 +10,9 @@ module TopDebug (
     input wire ps2_clk,
     input wire ps2_data,
     output wire [5:0] led,
-    output wire [6:0]  seg0,
-    output wire        seg0_dp,
-    output wire [3:0]  dig0_sel,
-    output wire [6:0]  seg1,
-    output wire        seg1_dp,
-    output wire [3:0]  dig1_sel
+
+    // Debug LEDs (D2_0~D2_7) for calculator FSM state
+    output wire [7:0] dbg_led
 );
 
     reg [1:0] clk_div;
@@ -41,6 +38,7 @@ module TopDebug (
         .ps2_clk              (ps2_clk),
         .ps2_data             (ps2_data),
         .led                  (led),
+        .dbg_led              (dbg_led),
         .seg0                 (seg0),
         .seg0_dp              (seg0_dp),
         .dig0_sel             (dig0_sel),
@@ -92,6 +90,8 @@ module TopDebugHarness (
     output wire        seg1_dp,
     output wire [3:0]  dig1_sel,
 
+
+    output wire [7:0]  dbg_led,
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
     input wire [31:0] host_imem_wdata,
@@ -128,6 +128,7 @@ module TopDebugHarness (
         .ps2_clk              (ps2_clk),
         .ps2_data             (ps2_data),
         .led                  (led),
+        .dbg_led              (dbg_led),
         .seg0                 (seg0),
         .seg0_dp              (seg0_dp),
         .dig0_sel             (dig0_sel),
@@ -181,6 +182,8 @@ module TopDebugSystem #(
     output wire        seg1_dp,
     output wire [3:0]  dig1_sel,
 
+
+    output wire [7:0]  dbg_led,
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
     input wire [31:0] host_imem_wdata,
@@ -384,7 +387,7 @@ module TopDebugSystem #(
         .ps2_data             (ps2_data),
         .ps2_keycode          (ps2_keycode),
         .ps2_key_valid        (ps2_key_valid),
-        .led                  (),  // disconnected for calc debug
+        .led                  (led),  // restored for MMIO
         .imem_addr            (imem_addr),
         .imem_rdata           (imem_rdata),
         .imem_valid           (imem_valid),
@@ -430,24 +433,17 @@ module TopDebugSystem #(
         .state_out    (calc_state)
     );
 
-    // ── DEBUG: show calculator state on LED ─────────────────────
-    // LED[5] = key_valid pulse (stretched), LED[4] = result_valid
-    // LED[3:0] = FSM state (0=IDLE, 1=NUM1, 2=OP, 3=NUM2, 4=RESULT)
+    // ── DEBUG: show calculator state on dbg_led (D2_0~D2_7) ─────
     reg [23:0] key_stretch_cnt;
-    reg        key_stretched;
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+        if (!rst_n)
             key_stretch_cnt <= 24'd0;
-            key_stretched   <= 1'b0;
-        end else begin
-            if (ps2_key_valid)
-                key_stretch_cnt <= 24'd12_500_000;  // 0.5s at 25MHz
-            else if (key_stretch_cnt > 0)
-                key_stretch_cnt <= key_stretch_cnt - 1;
-            key_stretched <= (key_stretch_cnt > 0);
-        end
+        else if (ps2_key_valid)
+            key_stretch_cnt <= 24'd12_500_000;  // 0.5s at 25MHz
+        else if (key_stretch_cnt > 0)
+            key_stretch_cnt <= key_stretch_cnt - 1;
     end
-    assign led = {key_stretched, calc_result_valid, calc_state};
+    assign dbg_led = {1'b0, 1'b0, (key_stretch_cnt > 0), calc_result_valid, calc_state};
 
     seg7_driver u_seg7 (
         .clk          (clk),
