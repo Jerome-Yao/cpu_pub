@@ -348,6 +348,11 @@ module pipeline_core (
                                debug_exec_en;
     assign redirect_pc_id = ifid_pc + imm_out_id;
     assign redirect_next_pc_id = redirect_pc_id + 32'd4;
+
+    reg        redirect_valid_ex_r;
+    reg [31:0] redirect_pc_ex_r;
+    reg [31:0] redirect_next_pc_ex_r;
+
     assign redirect_valid_ex = redirect_valid_ex_r;
     assign redirect_pc_ex = redirect_pc_ex_r;
     assign redirect_next_pc_ex = redirect_next_pc_ex_r;
@@ -442,9 +447,6 @@ module pipeline_core (
     reg [31:0] perf_forward_exmem_cnt_r;
     reg [31:0] perf_forward_memwb_cnt_r;
     reg [7:0]  hazard_flags_r;
-    reg        redirect_valid_ex_r;
-    reg [31:0] redirect_pc_ex_r;
-    reg [31:0] redirect_next_pc_ex_r;
 
     assign exmem_fwd_regwrite = exmem_valid && exmem_reg_write_en && !exmem_is_load;
     assign exmem_forward_data = (exmem_wb_sel == 3'b010) ? exmem_link_pc :
