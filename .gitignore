@@ -46,3 +46,4 @@ perf_compare/
 cpu-project/
 tmp/
 .sisyphu*
+.omo/
