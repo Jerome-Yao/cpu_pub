@@ -9,7 +9,13 @@ module TopDebug (
 
     input wire ps2_clk,
     input wire ps2_data,
-    output wire [5:0] led
+    output wire [5:0] led,
+    output wire [6:0]  seg0,
+    output wire        seg0_dp,
+    output wire [3:0]  dig0_sel,
+    output wire [6:0]  seg1,
+    output wire        seg1_dp,
+    output wire [3:0]  dig1_sel
 );
 
     reg [1:0] clk_div;
@@ -35,6 +41,12 @@ module TopDebug (
         .ps2_clk              (ps2_clk),
         .ps2_data             (ps2_data),
         .led                  (led),
+        .seg0                 (seg0),
+        .seg0_dp              (seg0_dp),
+        .dig0_sel             (dig0_sel),
+        .seg1                 (seg1),
+        .seg1_dp              (seg1_dp),
+        .dig1_sel             (dig1_sel),
         .host_imem_we         (1'b0),
         .host_imem_addr       (32'b0),
         .host_imem_wdata      (32'b0),
@@ -73,6 +85,13 @@ module TopDebugHarness (
     input wire ps2_data,
     output wire [5:0] led,
 
+    output wire [6:0]  seg0,
+    output wire        seg0_dp,
+    output wire [3:0]  dig0_sel,
+    output wire [6:0]  seg1,
+    output wire        seg1_dp,
+    output wire [3:0]  dig1_sel,
+
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
     input wire [31:0] host_imem_wdata,
@@ -109,6 +128,12 @@ module TopDebugHarness (
         .ps2_clk              (ps2_clk),
         .ps2_data             (ps2_data),
         .led                  (led),
+        .seg0                 (seg0),
+        .seg0_dp              (seg0_dp),
+        .dig0_sel             (dig0_sel),
+        .seg1                 (seg1),
+        .seg1_dp              (seg1_dp),
+        .dig1_sel             (dig1_sel),
         .host_imem_we         (host_imem_we),
         .host_imem_addr       (host_imem_addr),
         .host_imem_wdata      (host_imem_wdata),
@@ -148,6 +173,13 @@ module TopDebugSystem #(
     input wire ps2_clk,
     input wire ps2_data,
     output wire [5:0] led,
+
+    output wire [6:0]  seg0,
+    output wire        seg0_dp,
+    output wire [3:0]  dig0_sel,
+    output wire [6:0]  seg1,
+    output wire        seg1_dp,
+    output wire [3:0]  dig1_sel,
 
     input wire host_imem_we,
     input wire [31:0] host_imem_addr,
@@ -350,6 +382,8 @@ module TopDebugSystem #(
         .mode                 (mode),
         .ps2_clk              (ps2_clk),
         .ps2_data             (ps2_data),
+        .ps2_keycode          (ps2_keycode),
+        .ps2_key_valid        (ps2_key_valid),
         .led                  (led),
         .imem_addr            (imem_addr),
         .imem_rdata           (imem_rdata),
@@ -377,5 +411,36 @@ module TopDebugSystem #(
         .perf_cycle_cnt       (perf_cycle_cnt),
         .perf_inst_cnt        (perf_inst_cnt)
     );
+    // ── PS/2 decoded signals (from cpu_riscv_top) ─────────────────
+    wire [7:0] ps2_keycode;
+    wire       ps2_key_valid;
+
+    // ── Calculator (independent of CPU) ──────────────────────────
+    wire [13:0] calc_result;
+    wire        calc_result_valid;
+
+    calculator_fsm u_calc_fsm (
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .keycode      (ps2_keycode),
+        .key_valid    (ps2_key_valid),
+        .result       (calc_result),
+        .result_valid (calc_result_valid),
+        .state_out    ()
+    );
+
+    seg7_driver u_seg7 (
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .value        (calc_result),
+        .value_valid  (calc_result_valid),
+        .seg0         (seg0),
+        .seg0_dp      (seg0_dp),
+        .dig0_sel     (dig0_sel),
+        .seg1         (seg1),
+        .seg1_dp      (seg1_dp),
+        .dig1_sel     (dig1_sel)
+    );
+
 
 endmodule

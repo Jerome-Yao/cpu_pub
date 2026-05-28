@@ -22,6 +22,10 @@ module cpu_riscv_top (
     // LED output
     output wire [5:0] led,
 
+    // PS/2 decoded outputs (for external calculator)
+    output wire [7:0] ps2_keycode,
+    output wire        ps2_key_valid,
+
     // Data memory interface
     output wire [31:0] dmem_addr,
     output wire [31:0] dmem_wdata,
@@ -104,9 +108,6 @@ module cpu_riscv_top (
     reg [5:0]  led_state;
 
     // PS/2 receiver instance
-    wire [7:0] ps2_keycode;
-    wire       ps2_key_valid;
-
     ps2_rx u_ps2_rx (
         .clk       (clk),
         .rst_n     (rst_n),
