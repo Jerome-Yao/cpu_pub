@@ -58,6 +58,11 @@ proc impl_and_measure_period {top part_name period_ns rtl_files rpt_root} {
     read_verilog $rtl_files
     synth_design -top $top -part $part_name
     create_clock -name clk -period $period_ns [get_ports clk]
+    # Anti-DCE XOR inputs: constrain as 0-input-delay ports so Vivado cannot
+    # constant-fold memory contents, but timing reports still reflect the
+    # actual CPU datapath (the XOR adds < 1 LUT delay per memory read).
+    catch { set_input_delay -clock clk 0.000 [get_ports {imem_runtime_xor[*]}] }
+    catch { set_input_delay -clock clk 0.000 [get_ports {dmem_runtime_xor[*]}] }
     opt_design
     place_design
     route_design

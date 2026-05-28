@@ -1,22 +1,24 @@
 `timescale 1ns / 1ps
 // Vivado timing wrapper for the 5-stage pipeline core.
 //
-// Memory keeps SYNCHRONOUS read so the imem output register naturally lands
-// between the IF and ID stages; this is the right model for a pipelined CPU
-// and avoids stuffing the imem-read delay into the ID/EX stage's setup window.
-// Same goes for the dmem.
+// Same anti-DCE story as the single-cycle wrapper: without external input
+// pins driving the memories and without an output port that observes the
+// regfile, Vivado constant-folds the whole datapath and the reported Fmax
+// becomes meaningless. See cpu_riscv_single_timing_wrapper.v for details.
 //
-// All eight pipeline performance counters are wired to a single 32-bit
-// `perf_cycle_cnt` output (via XOR-fold) so the wrapper interface is simple
-// enough to constrain, while preventing the synthesizer from pruning the
-// extra counters from the core under that wrapper.
+// The pipeline wrapper keeps SYNCHRONOUS imem/dmem reads so the BRAM output
+// register naturally lands at the IF/ID stage boundary -- this is the right
+// model for a pipelined CPU.
 
 module cpu_riscv_pipeline_timing_wrapper (
     input  wire        clk,
     input  wire        rst_n,
+    input  wire [31:0] imem_runtime_xor,
+    input  wire [31:0] dmem_runtime_xor,
     output wire [31:0] dbg_pc,
     output wire        dbg_halted,
     output wire [31:0] dbg_reg_data,
+    output wire [31:0] dbg_rf_xor,
     output wire [31:0] perf_cycle_cnt,
     output wire [31:0] perf_inst_cnt
 );
@@ -82,8 +84,8 @@ module cpu_riscv_pipeline_timing_wrapper (
         .perf_forward_memwb_cnt (pipe_perf_forward_memwb_cnt)
     );
 
-    // XOR-fold the secondary counters into perf_cycle_cnt so they are not
-    // optimized away; primary cycle and instruction counts pass through.
+    // XOR-fold all of the secondary counters into perf_cycle_cnt so they are
+    // not optimized away under keep_hierarchy; primary counts pass through.
     assign perf_cycle_cnt = pipe_perf_cycle_cnt ^
                             pipe_perf_stall_cnt ^
                             pipe_perf_load_use_stall_cnt ^
@@ -93,8 +95,10 @@ module cpu_riscv_pipeline_timing_wrapper (
                             pipe_perf_forward_memwb_cnt;
     assign perf_inst_cnt  = pipe_perf_inst_cnt;
 
-    (* ram_style = "distributed" *) reg [31:0] imem [0:MEM_WORDS-1];
-    (* ram_style = "distributed" *) reg [31:0] dmem [0:MEM_WORDS-1];
+    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    reg [31:0] imem [0:MEM_WORDS-1];
+    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    reg [31:0] dmem [0:MEM_WORDS-1];
 
     wire [7:0] imem_word_addr = imem_addr[9:2];
     wire [7:0] dmem_word_addr = dmem_addr[9:2];
@@ -102,8 +106,10 @@ module cpu_riscv_pipeline_timing_wrapper (
     reg [31:0] imem_rdata_q;
     reg [31:0] dmem_rdata_q;
 
-    assign imem_rdata = imem_rdata_q;
-    assign dmem_rdata = dmem_rdata_q;
+    // XOR the registered output with the external port so Vivado cannot
+    // constant-fold the memory contents.
+    assign imem_rdata = imem_rdata_q ^ imem_runtime_xor;
+    assign dmem_rdata = dmem_rdata_q ^ dmem_runtime_xor;
     assign dmem_ready = 1'b1;
 
     integer i;
@@ -124,5 +130,16 @@ module cpu_riscv_pipeline_timing_wrapper (
                 dmem[dmem_word_addr] <= dmem_wdata;
         end
     end
+
+    // Force the whole regfile to be observed -- otherwise the WB chain is
+    // pruned. See single-cycle wrapper for the rationale.
+    reg [31:0] rf_xor;
+    integer k;
+    always @(*) begin
+        rf_xor = 32'b0;
+        for (k = 0; k < 32; k = k + 1)
+            rf_xor = rf_xor ^ rf_snapshot_bus[k*32 +: 32];
+    end
+    assign dbg_rf_xor = rf_xor;
 
 endmodule
