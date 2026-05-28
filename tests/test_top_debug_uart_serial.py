@@ -20,6 +20,10 @@ async def wait_cycles(dut, cycles):
 async def reset_dut(dut):
     dut.mode.value = 0
     dut.uart_rx.value = 1
+    if hasattr(dut, 'ps2_clk'):
+        dut.ps2_clk.value = 1
+    if hasattr(dut, 'ps2_data'):
+        dut.ps2_data.value = 1
     dut.rst_n.value = 0
     await wait_cycles(dut, 8)
     dut.rst_n.value = 1

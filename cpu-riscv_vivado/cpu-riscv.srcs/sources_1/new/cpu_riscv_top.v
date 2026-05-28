@@ -15,6 +15,13 @@ module cpu_riscv_top (
     input wire [31:0] imem_rdata,
     output wire imem_valid,
 
+    // PS/2 keyboard interface
+    input wire ps2_clk,
+    input wire ps2_data,
+
+    // LED output
+    output wire [5:0] led,
+
     // Data memory interface
     output wire [31:0] dmem_addr,
     output wire [31:0] dmem_wdata,
@@ -77,6 +84,82 @@ module cpu_riscv_top (
     end
 
     // ============================================================
+    // Forward-declared wires used in MMIO always blocks / core instantiations
+    // ============================================================
+    wire [31:0] active_dmem_addr;
+    wire [31:0] active_dmem_wdata;
+    wire        active_dmem_valid;
+    wire        active_dmem_we;
+    wire        mem_or_io;
+    wire [31:0] core_dmem_rdata;
+    wire        core_dmem_ready;
+
+    // ============================================================
+    // MMIO - Memory-Mapped I/O
+    // ============================================================
+    // Internal MMIO registers
+    reg [7:0]  keycode_reg;
+    reg        key_valid_reg;
+    reg        key_data_ready;
+    reg [5:0]  led_state;
+
+    // PS/2 receiver instance
+    wire [7:0] ps2_keycode;
+    wire       ps2_key_valid;
+
+    ps2_rx u_ps2_rx (
+        .clk       (clk),
+        .rst_n     (rst_n),
+        .ps2_clk   (ps2_clk),
+        .ps2_data  (ps2_data),
+        .keycode   (ps2_keycode),
+        .key_valid (ps2_key_valid)
+    );
+
+    // PS/2 receive logic: latch keycode on valid, set data_ready
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            keycode_reg    <= 8'd0;
+            key_valid_reg  <= 1'b0;
+            key_data_ready <= 1'b0;
+        end else begin
+            if (ps2_key_valid) begin
+                keycode_reg   <= ps2_keycode;
+                key_valid_reg <= 1'b1;
+                key_data_ready <= 1'b1;
+            end
+
+            // Clear data_ready when CPU reads KEYBOARD_DATA (0xFFFF_0000)
+            if (mem_or_io && active_dmem_valid && !active_dmem_we &&
+                active_dmem_addr[3:0] == 4'h0) begin
+                key_data_ready <= 1'b0;
+            end
+        end
+    end
+
+    // LED control: write to LED_CTRL (0xFFFF_0008)
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            led_state <= 6'd0;
+        end else begin
+            if (mem_or_io && active_dmem_valid && active_dmem_we &&
+                active_dmem_addr[3:0] == 4'h8) begin
+                led_state <= active_dmem_wdata[5:0];
+            end
+        end
+    end
+
+    assign led = led_state;
+
+    // MMIO read data mux (combinational)
+    wire [31:0] mmio_rdata;
+    assign mmio_rdata =
+        (active_dmem_addr[3:0] == 4'h0) ? {23'd0, key_valid_reg, keycode_reg} :
+        (active_dmem_addr[3:0] == 4'h4) ? {31'd0, key_data_ready} :
+        (active_dmem_addr[3:0] == 4'h8) ? {26'd0, led_state} :
+                                           32'd0;
+
+    // ============================================================
     // Shared debug control
     // ============================================================
     wire debug_halt;
@@ -126,10 +209,10 @@ module cpu_riscv_top (
         .imem_valid     (sc_imem_valid),
         .dmem_addr      (sc_dmem_addr),
         .dmem_wdata     (sc_dmem_wdata),
-        .dmem_rdata     (dmem_rdata),
+        .dmem_rdata     (core_dmem_rdata),
         .dmem_we        (sc_dmem_we),
         .dmem_valid     (sc_dmem_valid),
-        .dmem_ready     (dmem_ready),
+        .dmem_ready     (core_dmem_ready),
         .debug_halt     (debug_halt),
         .debug_step     (core_debug_step),
         .dbg_pc         (sc_dbg_pc),
@@ -177,10 +260,10 @@ module cpu_riscv_top (
         .imem_valid     (pipe_imem_valid),
         .dmem_addr      (pipe_dmem_addr),
         .dmem_wdata     (pipe_dmem_wdata),
-        .dmem_rdata     (dmem_rdata),
+        .dmem_rdata     (core_dmem_rdata),
         .dmem_we        (pipe_dmem_we),
         .dmem_valid     (pipe_dmem_valid),
-        .dmem_ready     (dmem_ready),
+        .dmem_ready     (core_dmem_ready),
         .debug_halt     (debug_halt),
         .debug_step     (core_debug_step),
         .dbg_pc         (pipe_dbg_pc),
@@ -202,14 +285,28 @@ module cpu_riscv_top (
     );
 
     // ============================================================
-    // Active-core mux
+    // Active-core mux + MMIO routing
     // ============================================================
+    // Active-core dmem signals (driven by mode-selected core)
+    assign active_dmem_addr  = mode_latched ? pipe_dmem_addr  : sc_dmem_addr;
+    assign active_dmem_wdata = mode_latched ? pipe_dmem_wdata : sc_dmem_wdata;
+    assign active_dmem_valid = mode_latched ? pipe_dmem_valid : sc_dmem_valid;
+    assign active_dmem_we    = mode_latched ? pipe_dmem_we    : sc_dmem_we;
+
+    // MMIO address decode
+    assign mem_or_io = (active_dmem_addr[31:16] == 16'hFFFF);
+
+    // Core-facing dmem responses: MMIO is single-cycle, otherwise passthrough
+    assign core_dmem_rdata = mem_or_io ? mmio_rdata : dmem_rdata;
+    assign core_dmem_ready = mem_or_io ? 1'b1       : dmem_ready;
+
+    // External dmem interface: suppress valid/we for MMIO addresses
     assign imem_addr = mode_latched ? pipe_imem_addr : sc_imem_addr;
     assign imem_valid = mode_latched ? pipe_imem_valid : sc_imem_valid;
-    assign dmem_addr = mode_latched ? pipe_dmem_addr : sc_dmem_addr;
-    assign dmem_wdata = mode_latched ? pipe_dmem_wdata : sc_dmem_wdata;
-    assign dmem_we = mode_latched ? pipe_dmem_we : sc_dmem_we;
-    assign dmem_valid = mode_latched ? pipe_dmem_valid : sc_dmem_valid;
+    assign dmem_addr  = active_dmem_addr;
+    assign dmem_wdata = active_dmem_wdata;
+    assign dmem_we    = active_dmem_we    & ~mem_or_io;
+    assign dmem_valid = active_dmem_valid & ~mem_or_io;
     assign dbg_pc = mode_latched ? pipe_dbg_pc : sc_dbg_pc;
     assign dbg_halted = mode_latched ? pipe_dbg_halted : sc_dbg_halted;
     assign dbg_reg_data = mode_latched ? pipe_dbg_reg_data : sc_dbg_reg_data;
