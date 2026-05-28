@@ -4,7 +4,13 @@
 // Same anti-DCE and pin-budget story as the single-cycle wrapper.
 //
 // Memory keeps SYNCHRONOUS read (BRAM output register at IF/ID boundary)
-// because that is the right model for a pipelined CPU.
+// because that is the right model for a pipelined CPU.  ram_style="block"
+// here will actually map to BRAM (sync read is BRAM-legal on 7-series).
+//
+// Initial contents come from batch_test.mem (real program) + dmem_init.mem
+// (address-derived); pre-fill with address-derived values to keep entries
+// outside the hex file non-constant, otherwise Vivado collapses the address
+// mux.
 //
 // Port budget: 1 clk + 1 rst_n + 1 imem_runtime_xor + 1 dmem_runtime_xor
 //              + 32 perf_cycle_cnt + 32 perf_inst_cnt + 1 dbg_rf_xor
@@ -93,9 +99,9 @@ module cpu_riscv_pipeline_timing_wrapper (
                             pipe_perf_forward_memwb_cnt;
     assign perf_inst_cnt  = pipe_perf_inst_cnt;
 
-    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    (* DONT_TOUCH = "true", ram_style = "block" *)
     reg [31:0] imem [0:MEM_WORDS-1];
-    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    (* DONT_TOUCH = "true", ram_style = "block" *)
     reg [31:0] dmem [0:MEM_WORDS-1];
 
     wire [7:0] imem_word_addr = imem_addr[9:2];
@@ -111,12 +117,14 @@ module cpu_riscv_pipeline_timing_wrapper (
     assign dmem_rdata = dmem_rdata_q ^ dmem_xor_vec;
     assign dmem_ready = 1'b1;
 
-    integer i;
+    integer init_i;
     initial begin
-        for (i = 0; i < MEM_WORDS; i = i + 1) begin
-            imem[i] = 32'h0000_0013;
-            dmem[i] = 32'h0000_0000;
+        for (init_i = 0; init_i < MEM_WORDS; init_i = init_i + 1) begin
+            imem[init_i] = 32'hDEAD_0000 | init_i;
+            dmem[init_i] = 32'hBEEF_0000 | init_i;
         end
+        $readmemh("batch_test.mem", imem);
+        $readmemh("dmem_init.mem", dmem);
     end
 
     always @(posedge clk) begin

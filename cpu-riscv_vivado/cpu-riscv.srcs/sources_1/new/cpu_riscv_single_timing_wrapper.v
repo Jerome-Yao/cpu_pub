@@ -5,15 +5,19 @@
 //   pc_if -> imem -> decode -> ALU -> wb_mux -> regfile.D
 // to setup analysis without blowing the FPGA I/O budget.
 //
+// Memory model: single-cycle requires ASYNCHRONOUS IMEM read (same-cycle
+// PC -> rdata), so ram_style="block" is requested but Vivado will downgrade
+// to distributed LUT-RAM (BRAM has no true async read on 7-series).  This
+// matches what the real instruction_memory.v does on-board.
+//
 // Anti-DCE strategy:
-//   imem_runtime_xor / dmem_runtime_xor are single-bit input pins that are
-//   replicated across all 32 bits of the memory read data.  Vivado cannot
-//   prove the memory contents are constant, so the full datapath survives.
+//   imem_runtime_xor / dmem_runtime_xor are single-bit input pins replicated
+//   across all 32 bits of the read data.  Combined with non-constant initial
+//   contents loaded by $readmemh, this prevents Vivado from collapsing the
+//   memory into a single constant — the read-mux tree survives synthesis.
 //
 //   dbg_rf_xor is a single-bit XOR-fold of all 32 architectural registers —
 //   a tiny observer that still forces the WB chain to produce correct values.
-//
-//   DONT_TOUCH on both memory arrays is a belt-and-suspenders measure.
 //
 // Port budget (xc7a35tcsg324-1 has 210 user I/O):
 //   1 clk + 1 rst_n + 1 imem_runtime_xor + 1 dmem_runtime_xor
@@ -77,10 +81,14 @@ module cpu_riscv_single_timing_wrapper (
         .perf_inst_cnt  (perf_inst_cnt)
     );
 
-    // ---------------- Async-read distributed RAM ------------------
-    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    // ---------------- Async-read memory (BRAM-attributed) ------------
+    // ram_style="block" is requested for parity with instruction_memory.v.
+    // Vivado will downgrade to distributed LUT-RAM because the read is async
+    // (required by single-cycle semantics) — but the resulting mux tree is
+    // what the real on-board IMEM also synthesizes to.
+    (* DONT_TOUCH = "true", ram_style = "block" *)
     reg [31:0] imem [0:MEM_WORDS-1];
-    (* DONT_TOUCH = "true", ram_style = "distributed" *)
+    (* DONT_TOUCH = "true", ram_style = "block" *)
     reg [31:0] dmem [0:MEM_WORDS-1];
 
     wire [7:0] imem_word_addr = imem_addr[9:2];
@@ -95,12 +103,17 @@ module cpu_riscv_single_timing_wrapper (
     assign dmem_rdata = dmem[dmem_word_addr] ^ dmem_xor_vec;
     assign dmem_ready = 1'b1;
 
-    integer i;
+    // Load real (non-constant) contents so Vivado cannot collapse the
+    // address mux. Pre-fill with address-derived values to cover entries
+    // not present in the hex file, then overlay real program / data.
+    integer init_i;
     initial begin
-        for (i = 0; i < MEM_WORDS; i = i + 1) begin
-            imem[i] = 32'h0000_0013;
-            dmem[i] = 32'h0000_0000;
+        for (init_i = 0; init_i < MEM_WORDS; init_i = init_i + 1) begin
+            imem[init_i] = 32'hDEAD_0000 | init_i;
+            dmem[init_i] = 32'hBEEF_0000 | init_i;
         end
+        $readmemh("batch_test.mem", imem);
+        $readmemh("dmem_init.mem", dmem);
     end
 
     always @(posedge clk) begin
