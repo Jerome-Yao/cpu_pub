@@ -55,12 +55,12 @@ module seg7_driver (
 
     always @(*) begin
         case (digit_idx)
-            2'd0: dig0_sel = 4'b1110;  // DN0_K1 (rightmost)
-            2'd1: dig0_sel = 4'b1101;  // DN0_K2
-            2'd2: dig0_sel = 4'b1011;  // DN0_K3
-            2'd3: dig0_sel = 4'b0111;  // DN0_K4 (leftmost)
+            2'd0: dig0_sel = 4'b0001;  // DN0_K1 (rightmost), active high
+            2'd1: dig0_sel = 4'b0010;  // DN0_K2
+            2'd2: dig0_sel = 4'b0100;  // DN0_K3
+            2'd3: dig0_sel = 4'b1000;  // DN0_K4 (leftmost)
         endcase
-        dig1_sel = 4'b1111;  // block 1 all off
+        dig1_sel = 4'b0000;  // block 1 all off
     end
 
     // ── Current digit value (0-9) ────────────────────────────────

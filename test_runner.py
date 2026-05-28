@@ -48,6 +48,9 @@ RTL_SOURCES = [
     RTL_PATH / "debug_ctrl.v",
     RTL_PATH / "debug_snapshot.v",
     RTL_PATH / "ps2_rx.v",
+    RTL_PATH / "calculator_fsm.v",
+    RTL_PATH / "seg7_driver.v",
+    RTL_PATH / "calculator_top.v",
 ]
 
 TOPDEBUG_RTL_SOURCES = [

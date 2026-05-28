@@ -2,7 +2,7 @@
 
 module instruction_memory #(
     parameter ADDR_WIDTH = 8,
-    parameter HEX_FILE = "batch_test.mem"
+    parameter HEX_FILE = "C:/Users/lenovo/Desktop/cpu/batch_test.mem"
 ) (
     input wire clk,
 
