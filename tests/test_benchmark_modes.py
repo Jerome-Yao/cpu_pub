@@ -142,3 +142,12 @@ async def test_benchmark_unrolled_independent_loop_modes(dut):
     single, pipeline = await run_modes_for_program(dut, program, max_cycles=600)
     assert_mode_equivalence(single, pipeline)
     log_benchmark_result("unrolled_independent_loop", single, pipeline)
+
+
+@cocotb.test()
+async def test_benchmark_long_loop_200_modes(dut):
+    """200-iteration arithmetic loop: pipeline CPI ~1.01 shows overhead is fill/drain only."""
+    program = assemble_program("tests/asm/bench_long_loop_200.S")
+    single, pipeline = await run_modes_for_program(dut, program, max_cycles=2000)
+    assert_mode_equivalence(single, pipeline)
+    log_benchmark_result("long_loop_200", single, pipeline)
