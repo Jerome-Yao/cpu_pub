@@ -384,7 +384,7 @@ module TopDebugSystem #(
         .ps2_data             (ps2_data),
         .ps2_keycode          (ps2_keycode),
         .ps2_key_valid        (ps2_key_valid),
-        .led                  (led),
+        .led                  (),  // disconnected for calc debug
         .imem_addr            (imem_addr),
         .imem_rdata           (imem_rdata),
         .imem_valid           (imem_valid),
@@ -418,6 +418,7 @@ module TopDebugSystem #(
     // ── Calculator (independent of CPU) ──────────────────────────
     wire [13:0] calc_result;
     wire        calc_result_valid;
+    wire [2:0]  calc_state;
 
     calculator_fsm u_calc_fsm (
         .clk          (clk),
@@ -426,8 +427,27 @@ module TopDebugSystem #(
         .key_valid    (ps2_key_valid),
         .result       (calc_result),
         .result_valid (calc_result_valid),
-        .state_out    ()
+        .state_out    (calc_state)
     );
+
+    // ── DEBUG: show calculator state on LED ─────────────────────
+    // LED[5] = key_valid pulse (stretched), LED[4] = result_valid
+    // LED[3:0] = FSM state (0=IDLE, 1=NUM1, 2=OP, 3=NUM2, 4=RESULT)
+    reg [23:0] key_stretch_cnt;
+    reg        key_stretched;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            key_stretch_cnt <= 24'd0;
+            key_stretched   <= 1'b0;
+        end else begin
+            if (ps2_key_valid)
+                key_stretch_cnt <= 24'd12_500_000;  // 0.5s at 25MHz
+            else if (key_stretch_cnt > 0)
+                key_stretch_cnt <= key_stretch_cnt - 1;
+            key_stretched <= (key_stretch_cnt > 0);
+        end
+    end
+    assign led = {key_stretched, calc_result_valid, calc_state};
 
     seg7_driver u_seg7 (
         .clk          (clk),
