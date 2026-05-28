@@ -38,15 +38,16 @@ module pipeline_core (
     output wire [159:0]  stage_instr_bus,
     output wire [7:0]    hazard_flags,
 
-    // Performance counters
-    output wire [63:0]   perf_cycle_cnt,
-    output wire [63:0]   perf_inst_cnt,
-    output wire [63:0]   perf_stall_cnt,
-    output wire [63:0]   perf_load_use_stall_cnt,
-    output wire [63:0]   perf_branch_flush_cnt,
-    output wire [63:0]   perf_mispredict_cnt,
-    output wire [63:0]   perf_forward_exmem_cnt,
-    output wire [63:0]   perf_forward_memwb_cnt
+    // Performance counters (32-bit; sized so the carry chain does not
+    // dominate the synthesis WNS reports for a small RV32I pipeline).
+    output wire [31:0]   perf_cycle_cnt,
+    output wire [31:0]   perf_inst_cnt,
+    output wire [31:0]   perf_stall_cnt,
+    output wire [31:0]   perf_load_use_stall_cnt,
+    output wire [31:0]   perf_branch_flush_cnt,
+    output wire [31:0]   perf_mispredict_cnt,
+    output wire [31:0]   perf_forward_exmem_cnt,
+    output wire [31:0]   perf_forward_memwb_cnt
 );
 
     // ============================================================
@@ -432,14 +433,14 @@ module pipeline_core (
     reg        exmem_is_load;
     reg        exmem_is_store;
 
-    reg [63:0] perf_cycle_cnt_r;
-    reg [63:0] perf_inst_cnt_r;
-    reg [63:0] perf_stall_cnt_r;
-    reg [63:0] perf_load_use_stall_cnt_r;
-    reg [63:0] perf_branch_flush_cnt_r;
-    reg [63:0] perf_mispredict_cnt_r;
-    reg [63:0] perf_forward_exmem_cnt_r;
-    reg [63:0] perf_forward_memwb_cnt_r;
+    reg [31:0] perf_cycle_cnt_r;
+    reg [31:0] perf_inst_cnt_r;
+    reg [31:0] perf_stall_cnt_r;
+    reg [31:0] perf_load_use_stall_cnt_r;
+    reg [31:0] perf_branch_flush_cnt_r;
+    reg [31:0] perf_mispredict_cnt_r;
+    reg [31:0] perf_forward_exmem_cnt_r;
+    reg [31:0] perf_forward_memwb_cnt_r;
     reg [7:0]  hazard_flags_r;
     reg        redirect_valid_ex_r;
     reg [31:0] redirect_pc_ex_r;
@@ -906,40 +907,40 @@ module pipeline_core (
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            perf_cycle_cnt_r <= 64'd0;
-            perf_inst_cnt_r <= 64'd0;
-            perf_stall_cnt_r <= 64'd0;
-            perf_load_use_stall_cnt_r <= 64'd0;
-            perf_branch_flush_cnt_r <= 64'd0;
-            perf_mispredict_cnt_r <= 64'd0;
-            perf_forward_exmem_cnt_r <= 64'd0;
-            perf_forward_memwb_cnt_r <= 64'd0;
+            perf_cycle_cnt_r <= 32'd0;
+            perf_inst_cnt_r <= 32'd0;
+            perf_stall_cnt_r <= 32'd0;
+            perf_load_use_stall_cnt_r <= 32'd0;
+            perf_branch_flush_cnt_r <= 32'd0;
+            perf_mispredict_cnt_r <= 32'd0;
+            perf_forward_exmem_cnt_r <= 32'd0;
+            perf_forward_memwb_cnt_r <= 32'd0;
             hazard_flags_r <= 8'd0;
         end else begin
             hazard_flags_r <= hazard_flags_comb;
             if (debug_exec_en) begin
-                perf_cycle_cnt_r <= perf_cycle_cnt_r + 64'd1;
+                perf_cycle_cnt_r <= perf_cycle_cnt_r + 32'd1;
             end
             if (retire_valid) begin
-                perf_inst_cnt_r <= perf_inst_cnt_r + 64'd1;
+                perf_inst_cnt_r <= perf_inst_cnt_r + 32'd1;
             end
             if (stall_event) begin
-                perf_stall_cnt_r <= perf_stall_cnt_r + 64'd1;
+                perf_stall_cnt_r <= perf_stall_cnt_r + 32'd1;
             end
             if (load_use_stall_event) begin
-                perf_load_use_stall_cnt_r <= perf_load_use_stall_cnt_r + 64'd1;
+                perf_load_use_stall_cnt_r <= perf_load_use_stall_cnt_r + 32'd1;
             end
             if (branch_flush_event) begin
-                perf_branch_flush_cnt_r <= perf_branch_flush_cnt_r + 64'd1;
+                perf_branch_flush_cnt_r <= perf_branch_flush_cnt_r + 32'd1;
             end
             if (mispredict_event) begin
-                perf_mispredict_cnt_r <= perf_mispredict_cnt_r + 64'd1;
+                perf_mispredict_cnt_r <= perf_mispredict_cnt_r + 32'd1;
             end
             if (exmem_forward_event) begin
-                perf_forward_exmem_cnt_r <= perf_forward_exmem_cnt_r + 64'd1;
+                perf_forward_exmem_cnt_r <= perf_forward_exmem_cnt_r + 32'd1;
             end
             if (memwb_forward_event) begin
-                perf_forward_memwb_cnt_r <= perf_forward_memwb_cnt_r + 64'd1;
+                perf_forward_memwb_cnt_r <= perf_forward_memwb_cnt_r + 32'd1;
             end
         end
     end

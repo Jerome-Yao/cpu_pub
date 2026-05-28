@@ -28,7 +28,18 @@ proc apply_core_clock {period_ns} {
 }
 
 proc exclude_perf_counter_paths {} {
-    set perf_regs [get_cells -hier -quiet {*perf_cycle_cnt_r_reg* *perf_inst_cnt_r_reg*}]
+    # Cover every counter the pipeline exposes, not just cycle/inst -- otherwise
+    # the misprediction / stall / forward counters can still dominate WNS.
+    set perf_regs [get_cells -hier -quiet {
+        *perf_cycle_cnt_r_reg*
+        *perf_inst_cnt_r_reg*
+        *perf_stall_cnt_r_reg*
+        *perf_load_use_stall_cnt_r_reg*
+        *perf_branch_flush_cnt_r_reg*
+        *perf_mispredict_cnt_r_reg*
+        *perf_forward_exmem_cnt_r_reg*
+        *perf_forward_memwb_cnt_r_reg*
+    }]
 
     if {[llength $perf_regs] > 0} {
         set_false_path -from $perf_regs

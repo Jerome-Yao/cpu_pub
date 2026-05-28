@@ -85,8 +85,8 @@ module TopDebugHarness (
     output wire [159:0] dbg_snap_stage_pc,
     output wire [159:0] dbg_snap_stage_instr,
     output wire [7:0] dbg_snap_hazard,
-    output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt
+    output wire [31:0] perf_cycle_cnt,
+    output wire [31:0] perf_inst_cnt
 );
 
     TopDebugSystem u_top_debug_system (
@@ -154,8 +154,8 @@ module TopDebugSystem #(
     output wire [159:0] dbg_snap_stage_pc,
     output wire [159:0] dbg_snap_stage_instr,
     output wire [7:0] dbg_snap_hazard,
-    output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt
+    output wire [31:0] perf_cycle_cnt,
+    output wire [31:0] perf_inst_cnt
 );
 
     wire [31:0] imem_addr;

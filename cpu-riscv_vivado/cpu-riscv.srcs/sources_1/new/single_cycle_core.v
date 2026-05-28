@@ -40,9 +40,10 @@ module single_cycle_core (
     output wire [159:0] stage_instr_bus,
     output wire [7:0] hazard_flags,
 
-    // Performance counters
-    output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt
+    // Performance counters (32-bit; sized so the carry chain does not
+    // dominate the synthesis WNS reports for a small RV32I CPU).
+    output wire [31:0] perf_cycle_cnt,
+    output wire [31:0] perf_inst_cnt
 );
 
     // ============================================================
@@ -186,8 +187,8 @@ module single_cycle_core (
     wire wb_valid;
     wire retire_valid;
 
-    reg [63:0] perf_cycle_cnt_r;
-    reg [63:0] perf_inst_cnt_r;
+    reg [31:0] perf_cycle_cnt_r;
+    reg [31:0] perf_inst_cnt_r;
 
     // ============================================================
     // DEBUG SIGNALS
@@ -501,14 +502,14 @@ module single_cycle_core (
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            perf_cycle_cnt_r <= 64'd0;
-            perf_inst_cnt_r <= 64'd0;
+            perf_cycle_cnt_r <= 32'd0;
+            perf_inst_cnt_r <= 32'd0;
         end else begin
             if (fetch_en) begin
-                perf_cycle_cnt_r <= perf_cycle_cnt_r + 64'd1;
+                perf_cycle_cnt_r <= perf_cycle_cnt_r + 32'd1;
             end
             if (retire_valid) begin
-                perf_inst_cnt_r <= perf_inst_cnt_r + 64'd1;
+                perf_inst_cnt_r <= perf_inst_cnt_r + 32'd1;
             end
         end
     end

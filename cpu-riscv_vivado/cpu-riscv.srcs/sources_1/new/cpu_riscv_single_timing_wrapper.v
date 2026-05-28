@@ -1,8 +1,21 @@
 `timescale 1ns / 1ps
 // Vivado timing wrapper for the single-cycle core.
 //
-// This top keeps instruction/data memory inside the FPGA fabric so timing
-// reports measure the CPU path instead of package-pin memory buses.
+// This wrapper keeps the imem and dmem inside the FPGA fabric so the timing
+// report measures the CPU's true long combinational path instead of stopping
+// at a package pin or a BRAM input register.
+//
+// Memory is implemented as ASYNC-READ distributed RAM (no output register)
+// so the synthesizer cannot break the single-cycle datapath. The full path
+//   pc_if -> imem -> decode -> ALU/regfile -> dmem -> wb_mux -> regfile.D
+// is therefore visible to setup analysis as one long combinational chain.
+// This is intentional: the whole point of the single-cycle wrapper is to
+// demonstrate the textbook "everything in one clock period" cost, which is
+// also what the user-facing Fmax measurement should reflect.
+//
+// The production TopDebug.v keeps the synchronous-read BRAM design required
+// by the debug tutorial; this wrapper exists only for synthesis-time WNS
+// measurement.
 
 module cpu_riscv_single_timing_wrapper (
     input  wire        clk,
@@ -10,8 +23,8 @@ module cpu_riscv_single_timing_wrapper (
     output wire [31:0] dbg_pc,
     output wire        dbg_halted,
     output wire [31:0] dbg_reg_data,
-    output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt
+    output wire [31:0] perf_cycle_cnt,
+    output wire [31:0] perf_inst_cnt
 );
 
     localparam MEM_WORDS = 256;
@@ -60,14 +73,17 @@ module cpu_riscv_single_timing_wrapper (
         .perf_inst_cnt  (perf_inst_cnt)
     );
 
+    // ---------------- Async-read distributed RAM (no output register) ----
     (* ram_style = "distributed" *) reg [31:0] imem [0:MEM_WORDS-1];
     (* ram_style = "distributed" *) reg [31:0] dmem [0:MEM_WORDS-1];
 
     wire [7:0] imem_word_addr = imem_addr[9:2];
     wire [7:0] dmem_word_addr = dmem_addr[9:2];
 
-    assign imem_rdata = imem_valid ? imem[imem_word_addr] : 32'b0;
-    assign dmem_rdata = dmem_valid ? dmem[dmem_word_addr] : 32'b0;
+    // Combinational reads -- this is what places the full datapath in the
+    // setup window.
+    assign imem_rdata = imem[imem_word_addr];
+    assign dmem_rdata = dmem[dmem_word_addr];
     assign dmem_ready = 1'b1;
 
     integer i;
@@ -78,10 +94,11 @@ module cpu_riscv_single_timing_wrapper (
         end
     end
 
+    // dmem writes still need a clock so the register-file write port is the
+    // only synchronous endpoint in the datapath.
     always @(posedge clk) begin
-        if (dmem_valid && dmem_we) begin
+        if (dmem_valid && dmem_we)
             dmem[dmem_word_addr] <= dmem_wdata;
-        end
     end
 
 endmodule

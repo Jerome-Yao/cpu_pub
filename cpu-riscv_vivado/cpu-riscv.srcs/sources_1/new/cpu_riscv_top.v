@@ -45,15 +45,15 @@ module cpu_riscv_top (
     output wire [159:0] dbg_snap_stage_instr,
     output wire [7:0] dbg_snap_hazard,
 
-    // Performance counters
-    output wire [63:0] perf_cycle_cnt,
-    output wire [63:0] perf_inst_cnt,
-    output wire [63:0] perf_stall_cnt,
-    output wire [63:0] perf_load_use_stall_cnt,
-    output wire [63:0] perf_branch_flush_cnt,
-    output wire [63:0] perf_mispredict_cnt,
-    output wire [63:0] perf_forward_exmem_cnt,
-    output wire [63:0] perf_forward_memwb_cnt
+    // Performance counters (32-bit; see core RTL for rationale)
+    output wire [31:0] perf_cycle_cnt,
+    output wire [31:0] perf_inst_cnt,
+    output wire [31:0] perf_stall_cnt,
+    output wire [31:0] perf_load_use_stall_cnt,
+    output wire [31:0] perf_branch_flush_cnt,
+    output wire [31:0] perf_mispredict_cnt,
+    output wire [31:0] perf_forward_exmem_cnt,
+    output wire [31:0] perf_forward_memwb_cnt
 );
 
 `ifdef WAVES
@@ -115,8 +115,8 @@ module cpu_riscv_top (
     wire [159:0]  sc_stage_pc_bus;
     wire [159:0]  sc_stage_instr_bus;
     wire [7:0]    sc_hazard_flags;
-    wire [63:0]   sc_perf_cycle_cnt;
-    wire [63:0]   sc_perf_inst_cnt;
+    wire [31:0]   sc_perf_cycle_cnt;
+    wire [31:0]   sc_perf_inst_cnt;
 
     single_cycle_core u_single_cycle_core (
         .clk            (clk),
@@ -160,14 +160,14 @@ module cpu_riscv_top (
     wire [159:0]  pipe_stage_pc_bus;
     wire [159:0]  pipe_stage_instr_bus;
     wire [7:0]    pipe_hazard_flags;
-    wire [63:0]   pipe_perf_cycle_cnt;
-    wire [63:0]   pipe_perf_inst_cnt;
-    wire [63:0]   pipe_perf_stall_cnt;
-    wire [63:0]   pipe_perf_load_use_stall_cnt;
-    wire [63:0]   pipe_perf_branch_flush_cnt;
-    wire [63:0]   pipe_perf_mispredict_cnt;
-    wire [63:0]   pipe_perf_forward_exmem_cnt;
-    wire [63:0]   pipe_perf_forward_memwb_cnt;
+    wire [31:0]   pipe_perf_cycle_cnt;
+    wire [31:0]   pipe_perf_inst_cnt;
+    wire [31:0]   pipe_perf_stall_cnt;
+    wire [31:0]   pipe_perf_load_use_stall_cnt;
+    wire [31:0]   pipe_perf_branch_flush_cnt;
+    wire [31:0]   pipe_perf_mispredict_cnt;
+    wire [31:0]   pipe_perf_forward_exmem_cnt;
+    wire [31:0]   pipe_perf_forward_memwb_cnt;
 
     pipeline_core u_pipeline_core (
         .clk            (clk),
@@ -215,12 +215,12 @@ module cpu_riscv_top (
     assign dbg_reg_data = mode_latched ? pipe_dbg_reg_data : sc_dbg_reg_data;
     assign perf_cycle_cnt = mode_latched ? pipe_perf_cycle_cnt : sc_perf_cycle_cnt;
     assign perf_inst_cnt = mode_latched ? pipe_perf_inst_cnt : sc_perf_inst_cnt;
-    assign perf_stall_cnt = mode_latched ? pipe_perf_stall_cnt : 64'd0;
-    assign perf_load_use_stall_cnt = mode_latched ? pipe_perf_load_use_stall_cnt : 64'd0;
-    assign perf_branch_flush_cnt = mode_latched ? pipe_perf_branch_flush_cnt : 64'd0;
-    assign perf_mispredict_cnt = mode_latched ? pipe_perf_mispredict_cnt : 64'd0;
-    assign perf_forward_exmem_cnt = mode_latched ? pipe_perf_forward_exmem_cnt : 64'd0;
-    assign perf_forward_memwb_cnt = mode_latched ? pipe_perf_forward_memwb_cnt : 64'd0;
+    assign perf_stall_cnt = mode_latched ? pipe_perf_stall_cnt : 32'd0;
+    assign perf_load_use_stall_cnt = mode_latched ? pipe_perf_load_use_stall_cnt : 32'd0;
+    assign perf_branch_flush_cnt = mode_latched ? pipe_perf_branch_flush_cnt : 32'd0;
+    assign perf_mispredict_cnt = mode_latched ? pipe_perf_mispredict_cnt : 32'd0;
+    assign perf_forward_exmem_cnt = mode_latched ? pipe_perf_forward_exmem_cnt : 32'd0;
+    assign perf_forward_memwb_cnt = mode_latched ? pipe_perf_forward_memwb_cnt : 32'd0;
 
     wire [1023:0] active_rf_snapshot_bus;
     wire [159:0]  active_stage_pc_bus;

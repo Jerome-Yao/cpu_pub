@@ -7,6 +7,36 @@
 - 使用 Vivado timing report 得到单周期核心和流水线核心的真实时钟周期。
 - 使用行为仿真统计每个 benchmark 需要的执行周期数。
 
+## ⚠️ 历史 Bug 与修复说明 (2026-05-28)
+
+早期 `cpu_riscv_*_timing_wrapper.v` 用 64-bit `perf_cycle_cnt` 自由计数器，
+加上 imem 输出寄存器化，导致：
+
+1. WNS 关键路径完全被 64-bit 计数器的 16 级 CARRY4 进位链占据
+2. 单周期和流水线 WNS 完全相同 (= 6.417ns @ 10ns constraint → 都报 279MHz)
+3. 真实 CPU 数据通路被综合工具切断 / 屏蔽
+
+修复后的状态：
+
+- 所有 `perf_*_cnt` 计数器缩到 32-bit (8 级 CARRY4, 不再支配关键路径)
+- `cpu_riscv_single_timing_wrapper.v` 使用 **async-read 分布式 RAM**, 让单周期
+  完整的 `pc_if → imem → decode → ALU → dmem → wb → regfile.D` 路径直接
+  暴露在 setup 窗口 (这才是教科书定义的单周期长组合路径)
+- `cpu_riscv_pipeline_timing_wrapper.v` 保持 sync-read RAM (IF 寄存器和 BRAM
+  输出寄存器天然落在 IF/ID 边界)
+- `scripts/vivado_ooc_core_timing.tcl` 增加了对所有 8 个 perf counter
+  寄存器的 `set_false_path` 排除, 避免 datapath 视图被污染
+
+期望的 Fmax 范围 (`xc7a35tcsg324-1`):
+
+```text
+单周期: ~20-40 MHz   (取决于具体 LUT 利用率, 关键路径在 ALU 后链)
+流水线: ~70-100 MHz  (取决于 hazard 控制扇出是否优化)
+```
+
+如果测出来超过 100 MHz, 通常是 timing wrapper 错把关键路径切短了 (例如又
+不小心给 imem 加了寄存器或没把所有 perf counter 排除掉)。
+
 最终用下面的公式计算真实执行时间：
 
 ```text
