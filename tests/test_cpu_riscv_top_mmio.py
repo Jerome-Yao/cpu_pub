@@ -20,6 +20,7 @@ from tests.cpu_riscv_top_utils import (
     encode_lui,
     encode_lw,
     encode_sw,
+    encode_xor,
     encode_xori,
 )
 from tests.ps2_model import PS2Model
@@ -296,3 +297,88 @@ async def test_mmio_keyboard_polling_led_toggle(dut):
     cocotb.start_soon(ps2.send_keycode(0x29))
     await _run_cycles(dut, imem, dmem, 20000)
     assert dmem.read(0x100) == 0, "LED should be 0 after two spaces"
+
+
+# ══════════════════════════════════════════════════════════════════════
+# Test 7: Keyboard 1-6 → toggle corresponding LED
+# ══════════════════════════════════════════════════════════════════════
+
+
+@cocotb.test()
+async def test_mmio_keyboard_1to6_toggle_led(dut):
+    cocotb.start_soon(_bg_clock(dut))
+    _setup_dut(dut)
+    ps2 = PS2Model(dut, half_period_ns=500)
+    await _reset(dut)
+
+    imem = IMEMModel()
+    dmem = DMEMModel()
+
+    prog = [
+        encode_lui(5, 0xFFFF0),        # 0x00
+        encode_lw(6, 5, 4),             # 0x04: STATUS
+        encode_andi(6, 6, 1),           # 0x08
+        encode_beq(6, 0, -8),           # 0x0C → poll
+        encode_lw(7, 5, 0),             # 0x10: KEYBOARD_DATA
+        encode_andi(7, 7, 0xFF),        # 0x14
+    ]
+    for sc in [0x16, 0x1E, 0x26, 0x25, 0x2E, 0x36]:
+        prog.append(encode_addi(8, 0, sc))
+        prog.append(encode_beq(7, 8, 48))
+    prog.append(encode_jal(0, -68))
+    do_toggle_addr = 0x78
+    for i, mask in enumerate([1, 2, 4, 8, 16, 32]):
+        addr = 0x4C + i * 8
+        prog.append(encode_addi(9, 0, mask))
+        if i < 5:
+            prog.append(encode_jal(0, do_toggle_addr - (addr + 4)))
+    prog.append(encode_lw(10, 5, 8))    # do_toggle
+    prog.append(encode_xor(10, 10, 9))
+    prog.append(encode_sw(5, 10, 8))
+    prog.append(encode_jal(0, 0x04 - 0x84))
+
+    for i, inst in enumerate(prog):
+        imem.load_instruction(i * 4, inst)
+
+    # Initial LED state should be 0
+    assert int(dut.led.value) == 0
+
+    # Press key 1 (scancode 0x16) → toggle LED[0]
+    cocotb.start_soon(ps2.send_keycode(0x16))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 1, f"After key 1: LED should be 0x01, got {int(dut.led.value)}"
+
+    # Press key 1 again → toggle LED[0] back to 0
+    cocotb.start_soon(ps2.send_keycode(0x16))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 0, f"After key 1 x2: LED should be 0x00, got {int(dut.led.value)}"
+
+    # Press key 2 → toggle LED[1]
+    cocotb.start_soon(ps2.send_keycode(0x1E))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 2, f"After key 2: LED should be 0x02, got {int(dut.led.value)}"
+
+    # Press key 3 → toggle LED[2] (LED now 0x02 | 0x04 = 0x06)
+    cocotb.start_soon(ps2.send_keycode(0x26))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 6, f"After key 3: LED should be 0x06, got {int(dut.led.value)}"
+
+    # Press key 4 → toggle LED[3] (LED now 0x06 | 0x08 = 0x0E)
+    cocotb.start_soon(ps2.send_keycode(0x25))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 0x0E, f"After key 4: LED should be 0x0E, got {int(dut.led.value):02X}"
+
+    # Press key 5 → toggle LED[4] (LED now 0x0E | 0x10 = 0x1E)
+    cocotb.start_soon(ps2.send_keycode(0x2E))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 0x1E, f"After key 5: LED should be 0x1E, got {int(dut.led.value):02X}"
+
+    # Press key 6 → toggle LED[5] (LED now 0x1E | 0x20 = 0x3E)
+    cocotb.start_soon(ps2.send_keycode(0x36))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 0x3E, f"After key 6: LED should be 0x3E, got {int(dut.led.value):02X}"
+
+    # Press key 6 again → toggle LED[5] off (LED now 0x3E & ~0x20 = 0x1E)
+    cocotb.start_soon(ps2.send_keycode(0x36))
+    await _run_cycles(dut, imem, dmem, 15000)
+    assert int(dut.led.value) == 0x1E, f"After key 6 x2: LED should be 0x1E, got {int(dut.led.value):02X}"
