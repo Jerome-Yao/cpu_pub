@@ -147,7 +147,7 @@ module single_cycle_core (
     // ============================================================
     // ACCELERATOR SIGNALS
     // ============================================================
-    wire [31:0] acc_result;
+    // (acc_result is now a reg — see case mux below)
     wire acc_done;
     wire acc_err_unused;
     wire [31:0] fib_result;
@@ -466,12 +466,19 @@ module single_cycle_core (
 
     assign acc_done = fib_done || popcount_done || fp16_classify_done ||
                       fp16_q34_done || fp16_add_done || fp16_mul_done;
-    assign acc_result = fib_done           ? fib_result :
-                        popcount_done      ? popcount_result :
-                        fp16_classify_done ? fp16_classify_result :
-                        fp16_q34_done      ? fp16_q34_result :
-                        fp16_add_done      ? fp16_add_result :
-                                             fp16_mul_result;
+    // Single-level case mux (not priority chain — see pipeline_core for rationale)
+    reg [31:0] acc_result;
+    always @(*) begin
+        case (acc_op)
+            4'b0001: acc_result = fib_result;
+            4'b0010: acc_result = popcount_result;
+            4'b0011: acc_result = fp16_classify_result;
+            4'b0100: acc_result = fp16_q34_result;
+            4'b0101: acc_result = fp16_add_result;
+            4'b0110: acc_result = fp16_mul_result;
+            default:  acc_result = 32'b0;
+        endcase
+    end
     assign acc_err_unused = fib_err || popcount_err || fp16_classify_err ||
                             fp16_q34_err || fp16_add_err || fp16_mul_err;
 

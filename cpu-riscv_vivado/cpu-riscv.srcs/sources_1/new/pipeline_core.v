@@ -397,7 +397,7 @@ module pipeline_core (
     wire        fib_done_ex;
     wire        fib_err_ex;
     wire        acc_done_ex;
-    wire [31:0] acc_result_ex;
+    // (acc_result_ex is now a reg — see case mux below)
     wire        acc_err_ex;
     wire [31:0] popcount_result_ex;
     wire        popcount_done_ex;
@@ -672,12 +672,23 @@ module pipeline_core (
 
     assign acc_done_ex = fib_done_ex || popcount_done_ex || fp16_classify_done_ex ||
                          fp16_q34_done_ex || fp16_add_done_ex || fp16_mul_done_ex;
-    assign acc_result_ex = fib_done_ex           ? fib_result_ex :
-                           popcount_done_ex      ? popcount_result_ex :
-                           fp16_classify_done_ex ? fp16_classify_result_ex :
-                           fp16_q34_done_ex      ? fp16_q34_result_ex :
-                           fp16_add_done_ex      ? fp16_add_result_ex :
-                                                   fp16_mul_result_ex;
+    // Single-level case mux driven by idex_acc_op, NOT a priority chain.
+    // The ternary ?: chain was synthesizing as 6 cascaded 32-bit MUX levels
+    // → 14 LUT6 in series + 12 ns routing → dominated the pipeline WNS.
+    // The case statement tells Vivado the branches are mutually exclusive,
+    // so it can build a flat 6:1 LUT-based mux (≤ 2 LUT levels).
+    reg [31:0] acc_result_ex;
+    always @(*) begin
+        case (idex_acc_op)
+            4'b0001: acc_result_ex = fib_result_ex;
+            4'b0010: acc_result_ex = popcount_result_ex;
+            4'b0011: acc_result_ex = fp16_classify_result_ex;
+            4'b0100: acc_result_ex = fp16_q34_result_ex;
+            4'b0101: acc_result_ex = fp16_add_result_ex;
+            4'b0110: acc_result_ex = fp16_mul_result_ex;
+            default:  acc_result_ex = 32'b0;
+        endcase
+    end
     assign acc_err_ex = fib_err_ex || popcount_err_ex || fp16_classify_err_ex ||
                         fp16_q34_err_ex || fp16_add_err_ex || fp16_mul_err_ex;
 
