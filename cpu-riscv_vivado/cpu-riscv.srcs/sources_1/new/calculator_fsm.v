@@ -22,7 +22,9 @@ module calculator_fsm (
 
     // ── Scancode decoding ────────────────────────────────────────
     // Returns 0-9 for digits, 10='+', 11='-', 12='*', 13='/', 14=Enter, 15=invalid
-    function [3:0] decode_scancode(input [7:0] sc);
+    // `shifted` flag: when Shift is currently held, certain keys produce
+    // different symbols (Shift+8 -> *, Shift+/= -> +).
+    function [3:0] decode_scancode(input [7:0] sc, input shifted);
         case (sc)
             8'h45: decode_scancode = 4'd0;   // 0
             8'h16: decode_scancode = 4'd1;   // 1
@@ -32,10 +34,10 @@ module calculator_fsm (
             8'h2E: decode_scancode = 4'd5;   // 5
             8'h36: decode_scancode = 4'd6;   // 6
             8'h3D: decode_scancode = 4'd7;   // 7
-            8'h3E: decode_scancode = 4'd8;   // 8
+            8'h3E: decode_scancode = shifted ? 4'd12 : 4'd8; // Shift+8 -> *, else 8
             8'h46: decode_scancode = 4'd9;   // 9
             8'h79: decode_scancode = 4'd10;  // + (numpad)
-            8'h55: decode_scancode = 4'd10;  // = key → + (Shift+=)
+            8'h55: decode_scancode = 4'd10;  // = key -> + (with or without shift)
             8'h7B: decode_scancode = 4'd11;  // - (numpad)
             8'h4E: decode_scancode = 4'd11;  // - (main keyboard)
             8'h7C: decode_scancode = 4'd12;  // * (numpad)
@@ -60,20 +62,23 @@ module calculator_fsm (
     reg [1:0] d2_count;   // digit count for num2 (0-2)
     reg       f0_seen;    // break-code prefix (0xF0)
     reg       e0_seen;    // extended-key prefix (0xE0)
+    reg       shift_held; // tracked so Shift+8 produces '*'
 
     wire [3:0] decoded;
-    assign decoded = decode_scancode(keycode);
+    assign decoded = decode_scancode(keycode, shift_held);
 
     wire is_digit   = (decoded <= 4'd9);
     wire is_op      = (decoded >= 4'd10 && decoded <= 4'd13);
     wire is_enter   = (decoded == 4'd14);
 
-    // Modifier keys to ignore (don't reset FSM)
+    // Shift handled separately (its state is needed for symbol modifiers).
+    wire is_shift = (keycode == 8'h12) ||  // Shift left
+                    (keycode == 8'h59);    // Shift right
+
+    // Other modifier keys: ignored without affecting FSM.
     wire is_modifier = (keycode == 8'h11) ||  // Alt
-                       (keycode == 8'h12) ||  // Shift left
                        (keycode == 8'h14) ||  // Ctrl
                        (keycode == 8'h58) ||  // Caps Lock
-                       (keycode == 8'h59) ||  // Shift right
                        (keycode == 8'h77);    // Num Lock
 
     // ── Computation ──────────────────────────────────────────────
@@ -97,6 +102,7 @@ module calculator_fsm (
             result_valid <= 1'b0;
             f0_seen <= 1'b0;
             e0_seen <= 1'b0;
+            shift_held <= 1'b0;
         end else begin
             result_valid <= 1'b0;  // default: pulse
 
@@ -105,11 +111,17 @@ module calculator_fsm (
                 if (keycode == 8'hF0) begin
                     f0_seen <= 1'b1;
                 end else if (f0_seen) begin
-                    f0_seen <= 1'b0;  // break code byte → ignore
+                    // break code's keycode byte
+                    f0_seen <= 1'b0;
+                    if (is_shift) shift_held <= 1'b0;
+                    // other break codes ignored
                 end else if (keycode == 8'hE0) begin
                     e0_seen <= 1'b1;
                 end else if (e0_seen) begin
                     e0_seen <= 1'b0;  // extended key byte → ignore
+                end else if (is_shift) begin
+                    shift_held <= 1'b1;
+                    // shift make → just record state, don't touch FSM
                 end else if (is_modifier) begin
                     // modifier key → ignore, don't reset FSM
                 end else begin

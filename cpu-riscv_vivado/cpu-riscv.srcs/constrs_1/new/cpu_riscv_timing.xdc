@@ -114,3 +114,12 @@ set_property PACKAGE_PIN G6 [get_ports {dig1_sel[3]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {dig1_sel[3]}]
 
 set_false_path -from [get_ports rst_n]
+
+# logic_clk = clk / 4 (25 MHz when clk = 100 MHz). Vivado normally fails to
+# auto-infer this from `wire logic_clk = clk_div[1]`, so declare it explicitly.
+# -source must point at the master-clock port so Vivado can trace through
+# the auto-inserted BUFG that fans logic_clk out to the CPU.
+create_generated_clock -name logic_clk \
+    -source [get_ports clk] \
+    -divide_by 4 \
+    [get_pins clk_div_reg[1]/Q]

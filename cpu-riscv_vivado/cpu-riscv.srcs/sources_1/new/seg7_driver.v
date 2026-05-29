@@ -50,15 +50,18 @@ module seg7_driver (
             scan_cnt <= scan_cnt + 15'd1;
     end
 
-    // ── Digit select (one-hot, active low) ───────────────────────
+    // ── Digit select (one-hot, active high) ──────────────────────
+    // On EGo1 the physical order is K1=leftmost ... K4=rightmost.
+    // digit_idx==0 carries the ones place (digit0) -> drive K4 (rightmost).
+    // digit_idx==3 carries the thousands place (digit3) -> drive K1 (leftmost).
     wire [1:0] digit_idx = scan_cnt[14:13];  // top 2 bits → 0-3
 
     always @(*) begin
         case (digit_idx)
-            2'd0: dig0_sel = 4'b0001;  // DN0_K1 (rightmost), active high
-            2'd1: dig0_sel = 4'b0010;  // DN0_K2
-            2'd2: dig0_sel = 4'b0100;  // DN0_K3
-            2'd3: dig0_sel = 4'b1000;  // DN0_K4 (leftmost)
+            2'd0: dig0_sel = 4'b1000;  // K4 = physical rightmost (ones)
+            2'd1: dig0_sel = 4'b0100;  // K3
+            2'd2: dig0_sel = 4'b0010;  // K2
+            2'd3: dig0_sel = 4'b0001;  // K1 = physical leftmost (thousands)
         endcase
         dig1_sel = 4'b0000;  // block 1 all off
     end
@@ -71,9 +74,10 @@ module seg7_driver (
                                              digit3;
 
     // ── Leading-zero blanking ────────────────────────────────────
-    // Blank a digit if it and all more-significant digits are zero
+    // Blank a digit if it AND all more-significant digits are zero.
+    // (e.g. value=70 -> only digit1 and digit0 light up.)
     wire blank;
-    assign blank = (digit_idx == 2'd3 && digit3 == 4'd0 && digit2 == 4'd0 && digit1 == 4'd0) ? 1'b1 :
+    assign blank = (digit_idx == 2'd3 && digit3 == 4'd0) ? 1'b1 :
                    (digit_idx == 2'd2 && digit3 == 4'd0 && digit2 == 4'd0) ? 1'b1 :
                    (digit_idx == 2'd1 && digit3 == 4'd0 && digit2 == 4'd0 && digit1 == 4'd0) ? 1'b1 :
                    1'b0;

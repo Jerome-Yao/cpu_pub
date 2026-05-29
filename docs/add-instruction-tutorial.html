@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>现场新增一条 RV32I 风格指令 — 实操指南</title>
+<style>
+  :root {
+    --bg: #fdfdfd;
+    --fg: #222;
+    --muted: #666;
+    --accent: #2962ff;
+    --code-bg: #f4f4f6;
+    --side-bg: #f7f7f9;
+    --border: #e1e1e6;
+    --tip: #e8f4ff;
+    --tip-border: #4c95ff;
+    --warn: #fff7e0;
+    --warn-border: #d99700;
+    --danger: #ffeaea;
+    --danger-border: #d33;
+    --good: #e7f7ec;
+    --good-border: #2e9e4d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  aside {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 260px;
+    background: var(--side-bg); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 20px 18px;
+  }
+  aside h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  aside ol { padding-left: 18px; margin: 0; }
+  aside ol li { margin: 6px 0; font-size: 14px; }
+  aside a { color: var(--fg); text-decoration: none; }
+  aside a:hover { color: var(--accent); }
+  aside .sub { padding-left: 20px; list-style: none; font-size: 13px; color: var(--muted); }
+  aside .sub li { margin: 3px 0; }
+
+  main {
+    margin-left: 260px;
+    max-width: 880px;
+    padding: 30px 40px 80px;
+  }
+  h1 { font-size: 28px; border-bottom: 2px solid var(--border); padding-bottom: 12px; margin-top: 0; }
+  h2 { font-size: 22px; margin-top: 40px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin-top: 28px; color: #333; }
+  h4 { font-size: 15px; margin-top: 20px; color: var(--muted); }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", Consolas, Menlo, "Courier New", monospace;
+    background: var(--code-bg); padding: 1px 5px; border-radius: 3px; font-size: 13.5px;
+  }
+  pre {
+    background: var(--code-bg); padding: 12px 14px; border-radius: 5px;
+    overflow-x: auto; font-size: 13px; line-height: 1.5;
+    border: 1px solid var(--border);
+  }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--side-bg); font-weight: 600; }
+  .tip, .warn, .danger, .good {
+    padding: 10px 14px; border-left: 4px solid; border-radius: 3px; margin: 14px 0;
+  }
+  .tip    { background: var(--tip);    border-color: var(--tip-border); }
+  .warn   { background: var(--warn);   border-color: var(--warn-border); }
+  .danger { background: var(--danger); border-color: var(--danger-border); }
+  .good   { background: var(--good);   border-color: var(--good-border); }
+  .label  { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 6px; }
+  .l-must { background: #d33; color: #fff; }
+  .l-may  { background: #ffaa00; color: #fff; }
+  .l-no   { background: #aaa; color: #fff; }
+  .mono   { font-family: Consolas, Menlo, monospace; }
+  .bitlayout { background: #fff; border: 1px solid var(--border); padding: 8px 12px; font-family: Consolas, monospace; font-size: 13px; }
+  .bitlayout .f { display: inline-block; padding: 2px 6px; border-right: 1px solid #ccc; }
+  .bitlayout .f:last-child { border-right: none; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 30px 0; }
+  .toc-anchor { display: block; position: relative; top: -10px; visibility: hidden; }
+  kbd { font-family: Consolas, monospace; background: #eee; border: 1px solid #ccc; border-radius: 3px; padding: 1px 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<aside>
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#sec-1">30 秒看懂这个 CPU</a></li>
+    <li><a href="#sec-2">看到新指令先做三件事</a></li>
+    <li><a href="#sec-3">改代码：5 个文件清单</a></li>
+    <li><a href="#sec-4">例 A：<code>MIN</code>（R-type，复用 ALU）</a></li>
+    <li><a href="#sec-5">例 B：<code>RORI</code>（I-type，扩 ALU）</a></li>
+    <li><a href="#sec-6">例 C：<code>CLZ</code>（R-type，新逻辑）</a></li>
+    <li><a href="#sec-7">把测试程序写进 IMEM</a></li>
+    <li><a href="#sec-8">手算机器码（断网必备）</a></li>
+    <li><a href="#sec-9">在 Vivado 里跑仿真验证</a></li>
+    <li><a href="#sec-10">常见坑与 Debug 清单</a></li>
+    <li><a href="#sec-11">速查表（考前 5 分钟看）</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<h1>现场新增一条 RV32I 风格指令 — 实操指南</h1>
+<p style="color: var(--muted);">
+针对本仓库 (<code>cpu-project-deepsleep</code>) 的单周期 / 五级流水核心，断网 Vivado 环境下增加一条新指令的完整流程。
+看到老师给的「格式 + opcode + 32-bit 机器码 + 行为描述」之后，照这个文档操作能在 20 分钟内完成改代码 + 验证。
+</p>
+
+<!-- ========================================================== -->
+<h2 id="sec-1">1. 30 秒看懂这个 CPU</h2>
+
+<p>一条指令在这套 CPU 里的旅程（无论单周期还是流水线，模块切分完全一致）：</p>
+
+<pre><code>     ┌──── fetch_unit ────┐
+PC ─▶│  pc_if = PC + 4    │─▶ imem_addr
+     └────────────────────┘
+
+imem_rdata (32-bit 指令)
+     │
+     ├──▶ decode_unit  ──▶ opcode, rd, rs1, rs2, funct3, funct7, imm_sel
+     │
+     ├──▶ controller   ──▶ alu_op, reg_write_en, src2_is_imm, ctrl_valid,
+     │                     acc_valid/acc_op, mdu_valid/mdu_op, csr_*
+     │
+     └──▶ imm_gen      ──▶ imm_out  (根据 imm_sel 拼出 32-bit 立即数)
+
+rs1_val, rs2_val (regfile 读出)
+     │
+     │   alu_src1 = is_auipc ? PC : rs1_val
+     │   alu_src2 = src2_is_imm ? imm_out : rs2_val
+     │
+     ├──▶ alu  ──▶ alu_res
+     ├──▶ lsu  ──▶ load_result   (LW/SW)
+     ├──▶ acc  ──▶ acc_result    (custom-0)
+     └──▶ mdu  ──▶ mdu_result    (M 扩展)
+
+wb_mux 根据 wb_sel 选一个 ──▶ regfile.D (写回 rd)</code></pre>
+
+<div class="tip">
+  <b>关键洞察：</b>RV32I 99% 的算术 / 逻辑 / 移位 / 比较类指令，<b>只需要给 ALU 加一个 op_sel case，再让 controller 解码出这个 op_sel</b>。其他模块都不用动。
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-2">2. 看到新指令先做三件事</h2>
+
+<p>老师给你的纸条上一般会有：</p>
+<ul>
+  <li><b>指令格式</b>（R / I / S / B / U / J 中的一种）</li>
+  <li><b>opcode</b>（7 bit）和 <b>funct3</b>（3 bit）、<b>funct7</b>（7 bit，R 型才有）</li>
+  <li><b>机器码示例</b>（一条具体的 32-bit hex）</li>
+  <li><b>行为</b>（"rd = max(rs1, rs2)" 之类）</li>
+</ul>
+
+<h3>第一件事：归类格式</h3>
+
+<table>
+<tr><th>格式</th><th>典型 opcode</th><th>立即数</th><th>本仓库 <code>imm_sel</code></th></tr>
+<tr><td>R-type（两个寄存器算术）</td><td><code>0110011</code>, <code>0001011</code></td><td>无</td><td><code>3'b000</code>（不影响）</td></tr>
+<tr><td>I-type（立即数算术 / 加载 / JALR）</td><td><code>0010011</code>, <code>0000011</code>, <code>1100111</code></td><td>12 bit 符号扩展</td><td><code>3'b000</code></td></tr>
+<tr><td>S-type（存储）</td><td><code>0100011</code></td><td>12 bit（拼接）</td><td><code>3'b001</code></td></tr>
+<tr><td>B-type（条件跳转）</td><td><code>1100011</code></td><td>13 bit（拼接）</td><td><code>3'b010</code></td></tr>
+<tr><td>U-type（LUI / AUIPC）</td><td><code>0110111</code>, <code>0010111</code></td><td>20 bit 上位</td><td><code>3'b011</code></td></tr>
+<tr><td>J-type（JAL）</td><td><code>1101111</code></td><td>21 bit（拼接）</td><td><code>3'b100</code></td></tr>
+</table>
+
+<h3>第二件事：判断 opcode 是不是已经存在</h3>
+<p>看 <code>decode_unit.v</code> 的 case 列表。如果老师给的 opcode 已经在里面（比如复用 <code>0110011</code>），<b>decode_unit.v 不用改</b>。
+绝大多数考题都是「在现有 opcode 里靠 funct3 / funct7 加新指令」，<b>不会发新的 opcode</b>。</p>
+
+<h3>第三件事：判断行为能不能复用 ALU</h3>
+<table>
+<tr><th>新指令的行为</th><th>怎么办</th></tr>
+<tr><td>已经存在的 ALU 操作（加 / 减 / 与 / 或 / 异或 / 移位 / 比较）</td><td>直接复用现有 <code>alu_op</code></td></tr>
+<tr><td>组合逻辑新算法（MIN / MAX / ABS / RORI / CLZ / POPCNT / SEXT.B …）</td><td>给 <code>alu.v</code> 加一个 op_sel case</td></tr>
+<tr><td>多周期 / 复杂硬件（除法、乘法、浮点）</td><td>另起一个 unit，挂到 wb_mux —— 考试不太可能让你做</td></tr>
+</table>
+
+<!-- ========================================================== -->
+<h2 id="sec-3">3. 改代码：5 个文件清单</h2>
+
+<table>
+<tr><th>文件</th><th>什么时候改</th><th>改什么</th></tr>
+<tr>
+  <td><code>decode_unit.v</code></td>
+  <td><span class="label l-no">很少</span>opcode 是全新的（不在现有 6 类中）</td>
+  <td>加 case 分支：设置 <code>opcode / rd_idx / rs1_idx / rs2_idx / funct3 / funct7 / imm_sel</code></td>
+</tr>
+<tr>
+  <td><code>controller.v</code></td>
+  <td><span class="label l-must">必改</span>每条新指令都要</td>
+  <td>加 case 分支：设 <code>alu_op, reg_write_en, src2_is_imm, ctrl_valid</code></td>
+</tr>
+<tr>
+  <td><code>alu.v</code></td>
+  <td><span class="label l-may">大概率</span>行为不能复用现有 op_sel</td>
+  <td>加一个 op_sel case，组合逻辑算 <code>result</code></td>
+</tr>
+<tr>
+  <td><code>imm_gen.v</code></td>
+  <td><span class="label l-no">几乎不</span>立即数布局非 6 种标准格式</td>
+  <td>加 imm_sel case（用 decode_unit 同步发的编号）</td>
+</tr>
+<tr>
+  <td><code>batch_test.mem</code></td>
+  <td><span class="label l-must">必改</span>测试程序</td>
+  <td>把你的测试指令机器码塞进去</td>
+</tr>
+</table>
+
+<div class="warn">
+  <b>本仓库特殊点：</b><code>wb_sel</code> 不是 controller 输出的，是在 <code>single_cycle_core.v</code> / <code>pipeline_core.v</code> 里手工拼的（看 <code>is_load ? 3'b001 : ...</code>）。如果你的新指令结果来自 ALU，<b>wb_sel 不用动</b>。如果来自一个全新单元，才要改这一行。
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-4">4. 例 A：<code>MIN rd, rs1, rs2</code>（R-type，复用 ALU）</h2>
+
+<p><b>规格</b>（假设老师给的）：</p>
+<ul>
+  <li>R-type，<code>rd = (rs1 &lt; rs2 signed) ? rs1 : rs2</code></li>
+  <li>opcode = <code>0110011</code>（复用 R-type）</li>
+  <li>funct3 = <code>110</code>，funct7 = <code>0000010</code>（funct7 与 OR 的 <code>0000000</code> 区分）</li>
+</ul>
+
+<div class="bitlayout">
+  <span class="f">funct7<br>0000010</span><span class="f">rs2<br>5</span><span class="f">rs1<br>5</span><span class="f">funct3<br>110</span><span class="f">rd<br>5</span><span class="f">opcode<br>0110011</span>
+</div>
+
+<h4>步骤 1：decode_unit.v — 不用改</h4>
+<p>opcode <code>0110011</code> 已经在 R-type case 里。</p>
+
+<h4>步骤 2：controller.v — 改这里</h4>
+<p>找到 <code>case (instr[6:0])</code> 里的 <code>7'b0110011</code> 分支，再找到 <code>case (instr[14:12])</code> 里的 <code>3'b110</code>（现在只处理 OR）。改成：</p>
+
+<pre><code>3'b110: begin  // or / min
+    if (instr[31:25] == 7'b0000000) begin
+        alu_op = 4'b0001;          // OR (现有)
+        reg_write_en = 1'b1;
+        src2_is_imm = 1'b0;
+        ctrl_valid = 1'b1;
+    end
+    else if (instr[31:25] == 7'b0000010) begin   // ★ 新增
+        alu_op = 4'b1010;          // ★ 新 op：MIN
+        reg_write_en = 1'b1;
+        src2_is_imm = 1'b0;
+        ctrl_valid = 1'b1;
+    end
+    else begin
+        {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+    end
+end</code></pre>
+
+<h4>步骤 3：alu.v — 加一个 case</h4>
+<pre><code>4'b1010: begin   // MIN (signed)
+    result = ($signed(src1) < $signed(src2)) ? src1 : src2;
+    result_valid = 1'b1;
+end</code></pre>
+
+<h4>步骤 4：测试程序（见 §7）</h4>
+
+<div class="good">
+  <b>完成！</b>三个文件，每个文件加 3–10 行。
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-5">5. 例 B：<code>RORI rd, rs1, shamt</code>（I-type，扩 ALU）</h2>
+
+<p><b>规格</b>（假设老师给的）：</p>
+<ul>
+  <li>I-type，<code>rd = (rs1 &gt;&gt; shamt) | (rs1 &lt;&lt; (32 - shamt))</code>（循环右移）</li>
+  <li>opcode = <code>0010011</code>（复用 I-type 算术）</li>
+  <li>funct3 = <code>101</code>（跟 SRLI/SRAI 同），funct7 = <code>0110000</code>（区分 SRLI 的 <code>0000000</code> 和 SRAI 的 <code>0100000</code>）</li>
+  <li>shamt 在 instr[24:20]（与 SLLI/SRLI/SRAI 一致）</li>
+</ul>
+
+<div class="bitlayout">
+  <span class="f">funct7<br>0110000</span><span class="f">shamt<br>5</span><span class="f">rs1<br>5</span><span class="f">funct3<br>101</span><span class="f">rd<br>5</span><span class="f">opcode<br>0010011</span>
+</div>
+
+<h4>步骤 1：decode_unit.v — 不用改</h4>
+
+<h4>步骤 2：controller.v — 在 I-type → funct3=101 里加分支</h4>
+<pre><code>3'b101: begin  // srli / srai / rori
+    if (instr[31:25] == 7'b0000000) begin
+        alu_op = 4'b0110;          // SRLI
+        reg_write_en = 1'b1; src2_is_imm = 1'b1; ctrl_valid = 1'b1;
+    end
+    else if (instr[31:25] == 7'b0100000) begin
+        alu_op = 4'b0111;          // SRAI
+        reg_write_en = 1'b1; src2_is_imm = 1'b1; ctrl_valid = 1'b1;
+    end
+    else if (instr[31:25] == 7'b0110000) begin   // ★ 新增
+        alu_op = 4'b1011;          // ★ 新 op：RORI
+        reg_write_en = 1'b1; src2_is_imm = 1'b1; ctrl_valid = 1'b1;
+    end
+    else begin
+        {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+    end
+end</code></pre>
+
+<h4>步骤 3：alu.v</h4>
+<p>注意：<code>src2_is_imm = 1</code> 时 ALU 的 src2 已经是 <code>imm_gen</code> 输出的立即数；I-type 的 imm 把 <code>instr[31:20]</code> 符号扩展过来，所以 <code>shamt = src2[4:0]</code>。</p>
+<pre><code>4'b1011: begin   // RORI: rotate right by src2[4:0]
+    result = (src1 >> src2[4:0]) | (src1 << (6'd32 - {1'b0, src2[4:0]}));
+    result_valid = 1'b1;
+end</code></pre>
+<div class="warn">
+  <b>边界陷阱：</b><code>shamt = 0</code> 时 <code>32 - 0 = 32</code>，但 <code>src1 &lt;&lt; 32</code> 在 Verilog 里行为不定（结果可能全 0 也可能保持 src1）。用 5-bit 实际不会出错（<code>5'd32 = 0</code>），但保险写法是加 <code>(shamt == 0) ? src1 : ...</code>。
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-6">6. 例 C：<code>CLZ rd, rs1</code>（R-type，新逻辑）</h2>
+
+<p><b>规格</b>（假设老师给的）：</p>
+<ul>
+  <li>R-type 编码（rs2 字段忽略），<code>rd = count leading zeros of rs1</code></li>
+  <li>opcode = <code>0110011</code>，funct3 = <code>001</code>（跟 SLL 同），funct7 = <code>0110000</code></li>
+</ul>
+
+<h4>步骤 1：decode_unit.v — 不用改</h4>
+
+<h4>步骤 2：controller.v — 在 R-type → funct3=001 里加分支</h4>
+<pre><code>3'b001: begin  // sll / clz
+    if (instr[31:25] == 7'b0000000) begin
+        alu_op = 4'b0101;          // SLL
+        reg_write_en = 1'b1; src2_is_imm = 1'b0; ctrl_valid = 1'b1;
+    end
+    else if (instr[31:25] == 7'b0110000) begin   // ★ 新增
+        alu_op = 4'b1111;          // ★ 新 op：CLZ
+        reg_write_en = 1'b1; src2_is_imm = 1'b0; ctrl_valid = 1'b1;
+    end
+    else begin
+        {alu_op, reg_write_en, src2_is_imm, ctrl_valid} = 7'b0;
+    end
+end</code></pre>
+
+<h4>步骤 3：alu.v</h4>
+<pre><code>4'b1111: begin   // CLZ: count leading zeros of src1
+    casez (src1)
+        32'b1???????????????????????????????: result = 32'd0;
+        32'b01??????????????????????????????: result = 32'd1;
+        32'b001?????????????????????????????: result = 32'd2;
+        32'b0001????????????????????????????: result = 32'd3;
+        32'b00001???????????????????????????: result = 32'd4;
+        32'b000001??????????????????????????: result = 32'd5;
+        32'b0000001?????????????????????????: result = 32'd6;
+        32'b00000001????????????????????????: result = 32'd7;
+        // …  写到 32 行最稳，或者用 for-loop 在 always 里手算
+        default: result = 32'd32;
+    endcase
+    result_valid = 1'b1;
+end</code></pre>
+<div class="tip">
+  <b>偷懒写法</b>（如果时间紧）：用一个简单 for-loop。
+<pre><code>integer i;
+reg [31:0] clz;
+always @(*) begin
+    clz = 32'd32;
+    for (i = 31; i >= 0; i = i - 1)
+        if (src1[i] && clz == 32'd32) clz = 32'd31 - i[31:0];
+end
+// 然后在 case 里：result = clz;</code></pre>
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-7">7. 把测试程序写进 IMEM</h2>
+
+<p>测试程序放在 <code>cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/batch_test.mem</code>，每行一条 32-bit hex。<code>instruction_memory.v</code> 通过 <code>$readmemh</code> 加载。</p>
+
+<h4>典型测试模板（以 MIN 为例，期望 x12 = min(5, -3) = -3 = 0xFFFFFFFD）</h4>
+<pre><code># 文件：batch_test.mem
+00500513   # addi x10, x0, 5         (x10 = 5)
+ffd00593   # addi x11, x0, -3        (x11 = -3)
+04b56633   # min  x12, x10, x11      ★ 你设计的指令
+00c02023   # sw   x12, 0(x0)         把 x12 写到 dmem[0]
+0000006f   # jal  x0, 0              死循环（PC 不再变化）</code></pre>
+
+<div class="warn">
+  <b>必加死循环！</b>没有 <code>jal x0, 0</code> 的话，CPU 会继续 fetch 0x0000_0013（nop）或乱码，<code>x12</code> 可能被后续指令覆盖。
+</div>
+
+<p><b>验证方法</b>（任选其一）：</p>
+<ul>
+  <li>看 <b>regfile</b>：在 wave 里展开 <code>u_regfile.regs[12]</code>，最终值应为 <code>0xFFFFFFFD</code></li>
+  <li>看 <b>dmem</b>：<code>u_data_memory.mem[0]</code> 最终值应为 <code>0xFFFFFFFD</code>（更靠谱，因为 sw 把它"锁"在内存里了）</li>
+</ul>
+
+<!-- ========================================================== -->
+<h2 id="sec-8">8. 手算机器码（断网必备）</h2>
+
+<p>考试断网，没有在线编码器。你要会手工拼。下面是 R / I 两种最常见格式的拼法。</p>
+
+<h3>R-type</h3>
+<pre><code>位:  31      25 24    20 19    15 14   12 11     7 6      0
+     ┌────────┬────────┬────────┬───────┬────────┬─────────┐
+     │ funct7 │  rs2   │  rs1   │funct3 │  rd    │ opcode  │
+     │  7bit  │  5bit  │  5bit  │ 3bit  │ 5bit   │  7bit   │
+     └────────┴────────┴────────┴───────┴────────┴─────────┘</code></pre>
+
+<p><b>例：MIN x12, x10, x11，funct7=0000010, funct3=110, opcode=0110011</b></p>
+<pre><code>funct7  = 0000010
+rs2     = 01011  (x11)
+rs1     = 01010  (x10)
+funct3  = 110
+rd      = 01100  (x12)
+opcode  = 0110011
+
+拼起来（高位到低位）：
+0000010 01011 01010 110 01100 0110011
+
+每 4 bit 转 hex（注意从右往左切！）：
+0000_0100_1011_0101_0110_0110_0011_0011
+   0    4    B    5    6    6    3    3
+
+→ 0x04B56633</code></pre>
+
+<h3>I-type</h3>
+<pre><code>位:  31              20 19    15 14   12 11     7 6      0
+     ┌────────────────┬────────┬───────┬────────┬─────────┐
+     │   imm[11:0]    │  rs1   │funct3 │  rd    │ opcode  │
+     │      12bit     │  5bit  │ 3bit  │ 5bit   │  7bit   │
+     └────────────────┴────────┴───────┴────────┴─────────┘
+</code></pre>
+<p>对于 shamt-form（SLLI/SRLI/SRAI/RORI），高 7 位是 funct7，低 5 位是 shamt：</p>
+<pre><code>位:  31      25 24    20 19    15 14   12 11     7 6      0
+     ┌────────┬────────┬────────┬───────┬────────┬─────────┐
+     │ funct7 │ shamt  │  rs1   │funct3 │  rd    │ opcode  │
+     └────────┴────────┴────────┴───────┴────────┴─────────┘</code></pre>
+
+<p><b>例：addi x10, x0, 5 → 0x00500513</b></p>
+<pre><code>imm     = 000000000101  (12-bit)
+rs1     = 00000  (x0)
+funct3  = 000
+rd      = 01010  (x10)
+opcode  = 0010011
+
+000000000101 00000 000 01010 0010011
+= 0000_0000_0101_0000_0000_0101_0001_0011
+= 0x00500513</code></pre>
+
+<p><b>例：addi x11, x0, -3 → 0xFFD00593</b></p>
+<pre><code>-3 的 12-bit 补码 = 1111_1111_1101 = 0xFFD
+imm     = 111111111101
+rs1     = 00000
+funct3  = 000
+rd      = 01011  (x11)
+opcode  = 0010011
+
+111111111101 00000 000 01011 0010011
+= 1111_1111_1101_0000_0000_0101_1001_0011
+= 0xFFD00593</code></pre>
+
+<h3>速记表</h3>
+<table>
+<tr><th>常用 opcode</th><th>对应指令族</th></tr>
+<tr><td><code>0110011</code> (0x33)</td><td>R-type 算术</td></tr>
+<tr><td><code>0010011</code> (0x13)</td><td>I-type 算术 / 立即数</td></tr>
+<tr><td><code>0000011</code> (0x03)</td><td>Load</td></tr>
+<tr><td><code>0100011</code> (0x23)</td><td>Store</td></tr>
+<tr><td><code>1100011</code> (0x63)</td><td>Branch</td></tr>
+<tr><td><code>1101111</code> (0x6F)</td><td>JAL</td></tr>
+<tr><td><code>1100111</code> (0x67)</td><td>JALR</td></tr>
+<tr><td><code>0110111</code> (0x37)</td><td>LUI</td></tr>
+<tr><td><code>0010111</code> (0x17)</td><td>AUIPC</td></tr>
+</table>
+
+<h3>常用 hex 小段</h3>
+<table>
+<tr><td><code>00000013</code></td><td>nop（= addi x0, x0, 0）</td></tr>
+<tr><td><code>0000006F</code></td><td>jal x0, 0（原地死循环）</td></tr>
+<tr><td><code>00C02023</code></td><td>sw x12, 0(x0)（把 x12 写到 dmem[0]）</td></tr>
+<tr><td><code>00002603</code></td><td>lw x12, 0(x0)（从 dmem[0] 读到 x12）</td></tr>
+</table>
+
+<!-- ========================================================== -->
+<h2 id="sec-9">9. 在 Vivado 里跑仿真验证</h2>
+
+<p>考试机有 Vivado，但可能没有 Python / cocotb，所以用 Vivado 自带的 XSim 跑波形最稳。</p>
+
+<h3>方案 A：用现成的 testbench（推荐）</h3>
+
+<p>本仓库有现成的 Vivado tb：</p>
+<ul>
+  <li><code>tb_cpu_riscv_pipeline_perf_metrics.v</code>（在 <code>cpu-riscv.srcs/sim_1/new/</code>）— 比较单周期 / 流水线性能</li>
+  <li>或者在 <code>cpu-riscv.srcs/sim_1/new/</code> 下找一个名字带 <code>tb_</code> 的简单测试</li>
+</ul>
+
+<p>步骤：</p>
+<ol>
+  <li>打开 Vivado 工程（双击 <code>.xpr</code>），或者用 <code>create_vivado_project.tcl</code> 现场新建</li>
+  <li>在 Sources 面板把 <code>batch_test.mem</code> 设为 <b>Memory Initialization File</b>（右键 → Set File Type → Memory Initialization Files）</li>
+  <li><b>Flow → Run Simulation → Run Behavioral Simulation</b></li>
+  <li>在 wave 窗口里把 <code>u_regfile.regs[12]</code> 拖进来观察（或者 <code>u_data_memory.mem[0]</code>）</li>
+  <li>跑足够长时间（一般 1–10 μs 够小程序跑完）：<code>run 5us</code></li>
+  <li>看波形里目标寄存器 / 内存的最终值</li>
+</ol>
+
+<h3>方案 B：写最小化 testbench（如果不会用现成 tb）</h3>
+
+<p>新建一个 <code>tb_min.v</code>：</p>
+<pre><code>`timescale 1ns/1ps
+module tb_min;
+    reg clk = 0;
+    reg rst_n = 0;
+    always #5 clk = ~clk;   // 100 MHz
+
+    // 实例化顶层（用 TopDebugHarness 或 cpu_riscv_top 直连 imem/dmem）
+    // 这里用 TopDebugHarness 因为它内置了 imem/dmem
+    TopDebugHarness dut (
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .mode     (1'b0),    // 0 = 单周期；1 = 流水线
+        .uart_rx  (1'b1),
+        .uart_tx  (),
+        .host_imem_we(1'b0), .host_imem_addr(32'b0), .host_imem_wdata(32'b0),
+        .host_dmem_we(1'b0), .host_dmem_addr(32'b0), .host_dmem_wdata(32'b0),
+        .host_dmem_rdata(),
+        .dbg_pause_req(1'b0), .dbg_step_req(1'b0),
+        .dbg_continue_req(1'b0), .dbg_snapshot_req(1'b0),
+        .dbg_reg_addr(5'd12),       // 看 x12
+        .dbg_reg_data(),
+        .dbg_pc(), .dbg_halted(), .dbg_mode(),
+        .dbg_snap_valid(), .dbg_snap_rf(),
+        .dbg_snap_stage_pc(), .dbg_snap_stage_instr(),
+        .dbg_snap_hazard(),
+        .perf_cycle_cnt(), .perf_inst_cnt()
+    );
+
+    initial begin
+        #20 rst_n = 1;
+        #2000;
+        $display("x12 = 0x%08h", dut.u_top_debug_system.u_cpu_riscv_top.u_single_core.u_regfile.regs[12]);
+        $finish;
+    end
+endmodule</code></pre>
+
+<div class="tip">
+  路径 <code>dut.u_top_debug_system.u_cpu_riscv_top.u_single_core.u_regfile.regs[12]</code> 看 <code>cpu_riscv_top.v</code> 里实际 instance name —— 实际可能不一样，用 wave 窗口"Scope"展开找。
+</div>
+
+<h3>方案 C：上板看（最慢，只有时间多才用）</h3>
+<p>把改好的代码 + 新 <code>batch_test.mem</code> 综合实现 → 烧到板子 → 用 UART/LED 看结果。
+单周期 / 流水线都能跑 25 MHz（远低于 Fmax），稳定。但综合实现要 5–10 分钟，考试时间不划算。</p>
+
+<!-- ========================================================== -->
+<h2 id="sec-10">10. 常见坑与 Debug 清单</h2>
+
+<table>
+<tr><th>症状</th><th>原因</th><th>排查</th></tr>
+<tr>
+  <td>rd 永远是 0</td>
+  <td><code>reg_write_en = 0</code> 或 <code>ctrl_valid = 0</code></td>
+  <td>检查 controller 新加的 case，<code>reg_write_en</code> 必须置 1</td>
+</tr>
+<tr>
+  <td>rd 拿到的是 ALU 跑别的运算的结果</td>
+  <td><code>alu_op</code> 没接对，或 <code>src2_is_imm</code> 设反了</td>
+  <td>R-type 要 <code>src2_is_imm = 0</code>；I-type 要 = 1</td>
+</tr>
+<tr>
+  <td>controller 的 case 编译报 "latch inferred"</td>
+  <td>新 case 漏赋值某个 output</td>
+  <td>每个新分支必须给 <code>alu_op / reg_write_en / src2_is_imm / ctrl_valid</code> 全赋值</td>
+</tr>
+<tr>
+  <td>波形里看到的 instr 跟你写的不一样</td>
+  <td>大小端 / hex 拼错</td>
+  <td>用 §8 手算两遍；hex 是 little-endian-word, 每条 32-bit 整行</td>
+</tr>
+<tr>
+  <td>跑完 x12 还是 0xFFFFFFFD 的预期值，但波形显示中间过程一直是 0</td>
+  <td>看的是 <b>流水线</b> 但 mode=0 是单周期；或反之</td>
+  <td>本仓库 mode=0 是 single-cycle，mode=1 是 pipeline。换 instance 路径看对应的 regfile</td>
+</tr>
+<tr>
+  <td>x0 出现非 0 值</td>
+  <td>regfile 写 x0 时应该被忽略 — 这是 hardware 保证</td>
+  <td>正常情况不会发生；如果发生说明 regfile 改坏了</td>
+</tr>
+<tr>
+  <td>Vivado 报 <code>cannot resolve $readmemh path</code></td>
+  <td>batch_test.mem 没设 File Type / 不在搜索路径</td>
+  <td>Sources 面板右键 → Set File Type → Memory Initialization Files</td>
+</tr>
+<tr>
+  <td>仿真跑完 x12 还是初始值（0）</td>
+  <td>程序没跑到你的指令，或机器码拼错</td>
+  <td>看 wave 里 <code>pc_if</code> 走没走到对应地址；看那一拍的 <code>imem_rdata</code> 是不是你写的 hex</td>
+</tr>
+<tr>
+  <td>流水线下结果对了一拍又变了</td>
+  <td>memwb 阶段 forward 出去后没正确写回</td>
+  <td>看最终稳态值（让 jal x0,0 跑几十拍后看）；中间过程不要管</td>
+</tr>
+</table>
+
+<div class="danger">
+  <b>千万别动 fetch_unit / regfile / lsu / wb_mux</b>（除非确实要加新回写源）。这几个模块改坏一个就是 1 小时 debug。
+</div>
+
+<!-- ========================================================== -->
+<h2 id="sec-11">11. 速查表（考前 5 分钟看）</h2>
+
+<h3>从指令到代码的"决策流程"</h3>
+<pre><code>看到老师的纸条
+    ↓
+opcode 在现有 6 类里吗？
+    是 → decode_unit.v 不动
+    否 → decode_unit.v 加 case（很罕见）
+    ↓
+funct3 / funct7 是不是已有指令？
+    是（冲突）→ 选另一个 funct7（与老师确认）
+    否 → 继续
+    ↓
+controller.v 找到 opcode case → 找到 funct3 case → 加 funct7 分支
+    设 alu_op = 新值
+    设 reg_write_en = 1
+    R-type 设 src2_is_imm = 0
+    I-type 设 src2_is_imm = 1
+    设 ctrl_valid = 1
+    ↓
+alu.v 加 case (新 alu_op) → 写 result = ...
+    ↓
+batch_test.mem 加测试：
+    addi x10, x0, A
+    addi x11, x0, B
+    [你的新指令] x12, x10, x11
+    sw x12, 0(x0)
+    jal x0, 0
+    ↓
+Vivado: Run Simulation → 看 x12 / dmem[0]</code></pre>
+
+<h3>4 个不能忘的赋值（controller 里每个新分支）</h3>
+<pre><code>alu_op       = 4'b????;   // 你给 alu 加的新编号
+reg_write_en = 1'b1;       // 要写回
+src2_is_imm  = 1'b? ;     // R=0, I=1
+ctrl_valid   = 1'b1;       // 否则整条指令被认成 NOP</code></pre>
+
+<h3>R-type 拼 hex 的 30 秒法</h3>
+<pre><code>funct7(7) | rs2(5) | rs1(5) | funct3(3) | rd(5) | opcode(7)
+   |         |        |         |          |        |
+  写出来一长串 32 位 0/1，从右往左每 4 bit 一组转 hex</code></pre>
+
+<h3>测试程序最小骨架（5 行）</h3>
+<pre><code>addi x10, x0, &lt;A&gt;       # 准备操作数 1
+addi x11, x0, &lt;B&gt;       # 准备操作数 2
+&lt;你的新指令&gt; x12,x10,x11  # 跑
+sw   x12, 0(x0)         # 锁结果到 dmem[0]
+jal  x0, 0              # 死循环</code></pre>
+
+<hr>
+
+<p style="color: var(--muted); font-size: 13px; margin-top: 30px;">
+本文档基于 <code>cpu-project-deepsleep</code> 仓库的代码结构（2026-05），重点：单周期核心 <code>single_cycle_core.v</code> 与流水线核心 <code>pipeline_core.v</code> 复用同一套 decode / controller / alu / imm_gen / wb_mux 模块，所以两边的改动是一处生效，两边都对。
+</p>
+
+</main>
+
+</body>
+</html>

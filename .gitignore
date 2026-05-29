@@ -47,3 +47,6 @@ cpu-project/
 tmp/
 .sisyphu*
 .omo/
+/cpu_project/cpu_project.runs
+*.xpr
+*.vvp
