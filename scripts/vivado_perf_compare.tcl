@@ -101,7 +101,7 @@ proc impl_and_measure_period {top part_name period_ns rtl_files rpt_root} {
     return $real_period
 }
 
-proc run_xsim_perf {rtl_files tb_file src_dir xsim_root single_period pipe_period} {
+proc run_xsim_perf {rtl_files tb_file src_dir xsim_root single_period pipe_period {bench_mask 0x1F}} {
     file mkdir $xsim_root
 
     set xvlog_log [file join $xsim_root xvlog.log]
@@ -145,10 +145,15 @@ proc run_xsim_perf {rtl_files tb_file src_dir xsim_root single_period pipe_perio
         error "xelab failed; see $xelab_log"
     }
 
-    puts [format "XSIM running with SINGLE_CLK_NS=%.3f PIPE_CLK_NS=%.3f" $single_period $pipe_period]
+    # Normalize bench_mask to hex string without 0x prefix (e.g. "1F", "04")
+    set mask_int [expr {$bench_mask}]
+    set mask_hex [format "%X" $mask_int]
+    puts [format "XSIM running with SINGLE_CLK_NS=%.3f PIPE_CLK_NS=%.3f BENCH_MASK=0x%s" \
+              $single_period $pipe_period $mask_hex]
     if {[catch {exec xsim tb_cpu_riscv_pipeline_perf_metrics -tclbatch $run_tcl \
         -testplusarg [format "SINGLE_CLK_NS=%.3f" $single_period] \
         -testplusarg [format "PIPE_CLK_NS=%.3f" $pipe_period] \
+        -testplusarg [format "BENCH_MASK=%s" $mask_hex] \
         -log $xsim_log > $transcript_log 2>@1} err]} {
         set fp [open $status_file w]
         puts $fp "status=xsim_failed"
@@ -262,19 +267,47 @@ puts "Repo root: $repo_root"
 puts "Part: $part_name"
 puts [format "Constraint period: %.3f ns" $constraint_period_ns]
 
-set single_period [impl_and_measure_period cpu_riscv_single_timing_wrapper \
-                       $part_name $constraint_period_ns $rtl_files $rpt_root]
-set pipe_period [impl_and_measure_period cpu_riscv_pipeline_timing_wrapper \
-                     $part_name $constraint_period_ns $rtl_files $rpt_root]
+# ----------------------------------------------------------------------------
+# Mode + benchmark selection (set these BEFORE `source`-ing this script)
+#   set ::PERF_MODE       "xsim_only"   ;# skip synth, reuse timing_periods.csv
+#   set ::PERF_BENCH_MASK 0x04          ;# 5-bit mask, 0x04 = only load_use_loop
+# Defaults: full flow, all 5 benchmarks
+# ----------------------------------------------------------------------------
+set perf_mode "full"
+set perf_bench_mask 0x1F
+if {[info exists ::PERF_MODE]}       { set perf_mode       $::PERF_MODE }
+if {[info exists ::PERF_BENCH_MASK]} { set perf_bench_mask $::PERF_BENCH_MASK }
+puts "PERF mode: $perf_mode  | bench_mask: [format {0x%02X} [expr {$perf_bench_mask}]]"
 
 set summary_file [file join $rpt_root timing_periods.csv]
-set fp [open $summary_file w]
-puts $fp "core,period_ns,freq_mhz"
-puts $fp [format "single,%.3f,%.3f" $single_period [expr {1000.0 / $single_period}]]
-puts $fp [format "pipeline,%.3f,%.3f" $pipe_period [expr {1000.0 / $pipe_period}]]
-close $fp
 
-run_xsim_perf $rtl_files $tb_file $src_dir $xsim_root $single_period $pipe_period
+if {$perf_mode eq "xsim_only"} {
+    # Reuse Tclk from the previously-written timing_periods.csv
+    if {![file exists $summary_file]} {
+        error "xsim_only mode requires $summary_file from a previous full run"
+    }
+    set fp [open $summary_file r]
+    gets $fp ;# discard header
+    set line [gets $fp]; set parts [split $line ","]; set single_period [lindex $parts 1]
+    set line [gets $fp]; set parts [split $line ","]; set pipe_period   [lindex $parts 1]
+    close $fp
+    puts [format "PERF: reusing cached Tclk single=%.3fns pipe=%.3fns (skipping synth ~10min)" \
+              $single_period $pipe_period]
+} else {
+    # Full flow: synth both wrappers
+    set single_period [impl_and_measure_period cpu_riscv_single_timing_wrapper \
+                           $part_name $constraint_period_ns $rtl_files $rpt_root]
+    set pipe_period [impl_and_measure_period cpu_riscv_pipeline_timing_wrapper \
+                         $part_name $constraint_period_ns $rtl_files $rpt_root]
+
+    set fp [open $summary_file w]
+    puts $fp "core,period_ns,freq_mhz"
+    puts $fp [format "single,%.3f,%.3f" $single_period [expr {1000.0 / $single_period}]]
+    puts $fp [format "pipeline,%.3f,%.3f" $pipe_period [expr {1000.0 / $pipe_period}]]
+    close $fp
+}
+
+run_xsim_perf $rtl_files $tb_file $src_dir $xsim_root $single_period $pipe_period $perf_bench_mask
 
 # Parse XSim PERFCSV output, print a summary table to the Tcl Console,
 # and emit perf_summary.csv next to timing_periods.csv.

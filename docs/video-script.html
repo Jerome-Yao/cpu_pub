@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>视频脚本：Hazard Demo + Debug</title>
+<style>
+  :root {
+    --bg:        #f7f1e3;
+    --bg-card:   #fcf8ec;
+    --bg-code:   #fff8e7;
+    --fg:        #3d3220;
+    --muted:     #6b5a3f;
+    --accent:    #b8651f;
+    --accent2:   #5e7f3a;
+    --border:    #d4c5a9;
+    --side-bg:   #ede2c8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", serif;
+    line-height: 1.7; font-size: 15.5px;
+  }
+  aside {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 240px;
+    background: var(--side-bg); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 22px 18px;
+  }
+  aside h2 { font-size: 13px; margin: 0 0 12px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+  aside ol { padding-left: 20px; margin: 0; }
+  aside ol > li { margin: 7px 0; font-size: 14px; }
+  aside a { color: var(--fg); text-decoration: none; }
+  aside a:hover { color: var(--accent); }
+
+  main {
+    margin-left: 240px;
+    max-width: 880px;
+    padding: 30px 42px 80px;
+  }
+  h1 {
+    font-size: 26px;
+    border-bottom: 3px double var(--accent);
+    padding-bottom: 12px; margin-top: 0;
+    color: var(--accent);
+  }
+  h2 {
+    font-size: 20px; margin-top: 36px;
+    padding: 8px 14px;
+    background: linear-gradient(90deg, var(--side-bg), transparent);
+    border-left: 5px solid var(--accent);
+    color: #4a3a22;
+  }
+  h2 .tc {
+    display: inline-block; background: var(--accent); color: #fff;
+    padding: 2px 9px; border-radius: 3px;
+    font-family: Consolas, monospace; font-size: 13px;
+    margin-right: 10px; font-weight: 700;
+  }
+  h3 { font-size: 15.5px; margin-top: 20px; color: var(--accent); }
+
+  code {
+    font-family: "JetBrains Mono", Consolas, Menlo, monospace;
+    background: var(--bg-code); padding: 1px 5px;
+    border: 1px solid var(--border); border-radius: 3px;
+    font-size: 13px; color: #54401a;
+  }
+  pre {
+    background: var(--bg-code); padding: 10px 14px;
+    border-radius: 4px; overflow-x: auto;
+    font-size: 12.5px; line-height: 1.5;
+    border: 1px solid var(--border);
+  }
+  pre code { background: none; padding: 0; border: none; }
+
+  table {
+    border-collapse: collapse; width: 100%;
+    margin: 12px 0; font-size: 14px;
+    background: var(--bg-card);
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 7px 10px; text-align: left; vertical-align: top;
+  }
+  th { background: var(--side-bg); font-weight: 700; color: var(--accent); }
+
+  .scene {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--accent2);
+    border-radius: 4px;
+    padding: 14px 18px;
+    margin: 14px 0;
+  }
+  .scene h3 { margin-top: 0; color: var(--accent2); border: none; padding: 0; }
+  .scene .duration { float: right; color: var(--muted); font-size: 12px; font-family: Consolas, monospace; }
+  .scene .label { font-weight: 700; color: var(--accent); font-size: 12px; margin-top: 10px; display: block; letter-spacing: 0.5px; }
+  .scene .quote {
+    background: #fffdef;
+    padding: 8px 12px;
+    border-radius: 3px;
+    margin: 4px 0;
+    font-style: italic;
+    line-height: 1.6;
+  }
+  .scene .quote b { font-style: normal; color: var(--accent); }
+
+  .checklist {
+    background: #fff3c4;
+    border: 1px solid #c89800;
+    border-radius: 5px;
+    padding: 14px 18px;
+    margin: 16px 0;
+  }
+  .checklist h3 { color: #8a6900; margin-top: 0; }
+
+  .wave-mock {
+    background: #1e1e1e; color: #d4d4d4;
+    padding: 12px 16px; border-radius: 4px;
+    overflow-x: auto;
+    font-family: Consolas, monospace;
+    font-size: 12px; line-height: 1.5;
+    margin: 10px 0;
+  }
+  .wave-mock .mk { color: #ff9966; font-weight: 700; }
+  .wave-mock .ok { color: #c8e87a; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+</style>
+</head>
+<body>
+
+<aside>
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#prep">⚙ 拍摄前准备（一次性）</a></li>
+    <li><a href="#sceneA">Scene A: Hazard Demo（3:30）</a></li>
+    <li><a href="#sceneB">Scene B: Debug 波形（4:30）</a></li>
+    <li><a href="#checklist">录制 checklist</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<h1>视频脚本：Hazard Demo + Debug 模式</h1>
+<p style="color: var(--muted); font-size: 13.5px;">
+两段共 8 分钟。Scene A 演示程序正确（4 个 dmem 值）；Scene B 用 3 张波形截图演示 hazard 解决过程。
+顶层一直是 <b>TopDebug</b>，仿真用 <code>tb_topdebug_hazard_wave.v</code>（已经放好在 sim_1/new）。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="prep">⚙ 拍摄前准备</h2>
+
+<h3>1. 烧 hazard 版 bit（10 分钟）</h3>
+<ol>
+  <li>把 <code>cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/hazard_demo.mem</code> 拷贝一份到机器的 <code>C:/Users/lenovo/Desktop/cpu/</code></li>
+  <li>编辑 <code>instruction_memory.v</code> 第 5 行：
+    <pre><code>parameter HEX_FILE = "C:/Users/lenovo/Desktop/cpu/hazard_demo.mem"</code></pre>
+  </li>
+  <li>Generate Bitstream → Program Device → 备份成 <code>TopDebug_hazard.bit</code></li>
+</ol>
+
+<h3>2. 截 3 张波形图（15 分钟）</h3>
+
+<h4>2.1 把 testbench 设成 top + 跑仿真</h4>
+<ol>
+  <li>Vivado 左侧 <b>Sources 面板</b> → 展开 <b>Simulation Sources / sim_1</b> → 找到 <code>tb_topdebug_hazard_wave.v</code> → <b>右键 → Set as Top</b>（成功后文件名变粗体）</li>
+  <li>左侧 <b>Flow Navigator</b> → <b>SIMULATION → Run Simulation → Run Behavioral Simulation</b></li>
+  <li>等 30-60 秒，仿真窗口自动弹出。布局：中间是黑色 <b>Wave 窗口</b>，底部是 <b>Tcl Console</b>，左侧是 <b>Scope</b>（层级树）和 <b>Objects</b>（信号列表）面板</li>
+</ol>
+
+<h4>2.2 一键加全部信号（推荐 — 不用手动找）</h4>
+<p>底部 <b>Tcl Console</b> 输入两行：</p>
+<pre><code>cd C:/Users/lenovo/Desktop/cpu/cpu-project-deepsleep
+source scripts/wave_setup_hazard.tcl</code></pre>
+<p>（第一行的路径改成你这台电脑上项目根目录的<b>实际位置</b>，<b>反斜杠改正斜杠</b>，路径不能有中文）</p>
+<p>脚本自动做 3 件事：</p>
+<ul>
+  <li>把 15 个关键信号分 4 组加到 Wave 窗口（PC / Hazard 控制 / Regfile / DMEM）</li>
+  <li><code>restart</code> 清状态</li>
+  <li><code>run 5us</code> 跑完整段仿真</li>
+</ul>
+<p>跑完 Console 自动打印 4 个 DMEM 期望值（25 / 32 / 100 / 0），跟 Wave 里看到的对得上 → 仿真正确。</p>
+
+<h4>2.3 手动加信号（如果 Tcl 路径搞不定的备用方案）</h4>
+<ol>
+  <li>Wave 窗口左侧 <b>Scope</b> 面板里有层级树，用鼠标依次展开：
+    <pre><code>tb_topdebug_hazard_wave
+ └─ dut
+    └─ u_top_debug_system
+       └─ u_cpu_riscv_top
+          └─ u_pipeline_core
+             ├─ u_fetch       ← pc_if 在这里
+             ├─ u_hdu         ← hazard_hit 在这里
+             ├─ u_fwd_alu     ← fwd_a_sel 在这里
+             └─ u_regfile     ← regs[10/11] 在这里</code></pre>
+  </li>
+  <li><b>点 u_fetch</b> → 右侧 <b>Objects 面板</b> 列出它所有信号 → 找到 <code>pc_if</code> → <b>右键 → Add to Wave Window</b></li>
+  <li><b>点 u_hdu</b> → Objects 找 <code>hazard_hit</code> → 右键 Add to Wave Window</li>
+  <li><b>点 u_fwd_alu</b> → 找 <code>fwd_a_sel</code> → 加</li>
+  <li><b>点 u_pipeline_core 本身</b>（不进任何子模块）→ Objects 找 <code>redirect_valid_ex_raw</code> 和 <code>flush_ifid_local</code> → 加</li>
+  <li><b>点 u_regfile</b> → Objects 找 <code>regs</code>（数组）→ 加 → Wave 窗口里右键 <code>regs</code> → <b>Expand</b> → 看到 regs[0]~regs[31]</li>
+  <li>底部 Tcl Console 输入 <code>run 5us</code> 回车</li>
+</ol>
+
+<h4>2.4 找 3 个位置截图</h4>
+<p>跑完后 Wave 显示 0 到 5us 全部信号。<b>导航操作</b>：</p>
+<ul>
+  <li>放大波形：<kbd>Ctrl</kbd> + 鼠标滚轮向上</li>
+  <li>缩小：<kbd>Ctrl</kbd> + 鼠标滚轮向下</li>
+  <li>左右平移：按 <kbd>←</kbd> / <kbd>→</kbd> 或拖底部滚动条</li>
+  <li>定位时间：Wave 上方有黄色游标，可以拖到指定位置</li>
+</ul>
+
+<table>
+<tr><th>截图文件名</th><th>找哪段时间</th><th>看什么信号变化</th></tr>
+<tr><td><b>screenshot_1_loaduse.png</b></td><td>大约 <b>700-900 ns</b></td><td><code>pc_if</code> 出现 <code>0x20</code> 持续 2 拍 + <code>hazard_hit</code> 拉高 1 拍</td></tr>
+<tr><td><b>screenshot_2_forward.png</b></td><td>大约 <b>200-400 ns</b></td><td><code>fwd_a_sel</code> 从 <code>00</code> 变 <code>10</code></td></tr>
+<tr><td><b>screenshot_3_flush.png</b></td><td>大约 <b>1300-1500 ns</b></td><td><code>redirect_valid_ex_raw</code> + <code>flush_ifid_local</code> 同一拍拉高 + <code>pc_if</code> 跳到 <code>0x3C</code></td></tr>
+</table>
+
+<p>截图方法（任选一种）：</p>
+<ul>
+  <li>Vivado 自带：Wave 窗口 <b>File → Save Screenshot</b> → 选 PNG</li>
+  <li>Windows 自带：<kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 框选 → Ctrl+S 保存</li>
+</ul>
+
+<p>每张图存到桌面，文件名按上表写。</p>
+
+<h3>3. 准备工作区</h3>
+<ul>
+  <li>Vivado 工程开着 + Sources 面板能看到 <code>hazard_demo.mem</code></li>
+  <li>VS Code / 记事本打开 <code>assembly/hazard_demo.s</code></li>
+  <li>桌面 3 张波形截图放好</li>
+  <li>静音电脑通知 + 麦克风测试</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="sceneA"><span class="tc">A</span>Hazard Demo 演示 — 共 3:30</h2>
+
+<!-- A1 -->
+<div class="scene">
+<span class="duration">~ 30s</span>
+<h3>A1. 开场（30s）</h3>
+
+<span class="label">镜头</span> 屏幕显示 <code>assembly/hazard_demo.s</code> 文件顶部注释。
+
+<span class="label">旁白</span>
+<div class="quote">
+"接下来演示流水线对三种典型 hazard 的处理。
+我们写了一段汇编 <b>hazard_demo</b>，包含 RAW 数据冒险、load-use 冒险、branch mispredict 三个场景，
+程序把 4 个观察值写到 dmem 固定地址，4 个值都对就证明三种 hazard 都处理正确。"
+</div>
+</div>
+
+<!-- A2 -->
+<div class="scene">
+<span class="duration">~ 90s</span>
+<h3>A2. 滚动展示 3 个 Section 代码（90s）</h3>
+
+<span class="label">操作</span> 鼠标依次滚到 Section A → B → C，每段停留约 30 秒。
+
+<span class="label">旁白（Section A，30s）</span>
+<div class="quote">
+"<b>Section A</b> 是 RAW 数据冒险 — 4 条连续 add，每条都立即读上一条的 rd。
+没 forwarding 的话 CPI 会爆，<b>有 forwarding 的话 0 stall</b>。
+程序把 x4 = 25 写到 dmem 0x200。"
+</div>
+
+<span class="label">旁白（Section B，30s）</span>
+<div class="quote">
+"<b>Section B</b> 是 load-use — lw 后面立即 addi 用 x10。
+<b>forwarding 救不了，必须 stall 1 拍</b>。
+程序把 x11 = 32 写到 dmem 0x204。"
+</div>
+
+<span class="label">旁白（Section C，30s）</span>
+<div class="quote">
+"<b>Section C</b> 是 branch mispredict — 我们用 BTFNT 预测器，向前分支预测不跳，
+但这里 1 ≠ 2 实际要跳，所以<b>预测错</b>，pipeline 必须 flush 后面 2 条 shadow 指令。
+跳到 skip 后 x15 = 100 写到 0x208；如果 shadow 没被 flush，dmem[0x20C] 会被写成 999；正确情况下应该是 0。"
+</div>
+</div>
+
+<!-- A3 -->
+<div class="scene">
+<span class="duration">~ 30s</span>
+<h3>A3. 展示 hex（30s）</h3>
+
+<span class="label">镜头</span> 切到 <code>assembly/hazard_demo.hex</code>，19 行 hex 全可见。
+
+<span class="label">旁白</span>
+<div class="quote">
+"这是对应的 19 行机器码，通过 <code>$readmemh</code> 直接烧进指令存储器，CPU 上电自动跑。"
+</div>
+</div>
+
+<!-- A4 -->
+<div class="scene">
+<span class="duration">~ 90s</span>
+<h3>A4. 演示 4 个 dmem 值（90s）</h3>
+
+<span class="label">镜头</span> 切到 Vivado 仿真（同样用 <code>tb_topdebug_hazard_wave</code>），wave 窗口展开
+<code>dut / u_top_debug_system / u_data_memory / mem</code>。
+
+<span class="label">操作</span>
+<ol>
+  <li>wave 里加 <code>mem[128]</code>（=0x200/4）、<code>mem[129]</code>、<code>mem[130]</code>、<code>mem[131]</code></li>
+  <li><code>run 5us</code></li>
+  <li>跳到仿真末尾，确认 4 个值</li>
+</ol>
+
+<span class="label">旁白</span>
+<div class="quote">
+"程序跑完后看 dmem 4 个观察点：
+<br><b>0x200 = 25</b> → Section A RAW 处理正确（forwarding 工作）
+<br><b>0x204 = 32</b> → Section B load-use 处理正确（stall 1 拍后 forward）
+<br><b>0x208 = 100</b> → Section C 分支跳到 skip 后执行
+<br><b>0x20C = 0</b> → 关键证据，shadow 指令被 flush 了，否则会是 999
+<br>三种 hazard 全部正确处理。"
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sceneB"><span class="tc">B</span>Debug 模式：实时观察 hazard — 共 4:30</h2>
+
+<!-- B1 -->
+<div class="scene">
+<span class="duration">~ 30s</span>
+<h3>B1. 开场（30s）</h3>
+
+<span class="label">镜头</span> 短暂显示 <code>DebugController.v</code> 第 54-67 行（命令码 localparam），然后切到 Vivado wave 窗口。
+
+<span class="label">旁白</span>
+<div class="quote">
+"题目还要求通过 debug 模式实时观察 hazard 解决。
+硬件上 DebugController 实现了 UART 暂停 / 单步 / 读寄存器命令，所有流水线寄存器都接 debug_halt 能任意时刻 hold。
+但是 hazard 解决是 cycle 内的组合行为，UART 看不到 — <b>必须看波形</b>。
+下面用 3 张提前在 XSim 跑出来的截图，分别看三种 hazard 在硬件里的实时动作。"
+</div>
+</div>
+
+<!-- B2 -->
+<div class="scene">
+<span class="duration">~ 75s</span>
+<h3>B2. 截图 1 — load-use stall（75s）</h3>
+
+<span class="label">镜头</span> 全屏 <code>screenshot_1_loaduse.png</code>，鼠标圈出关键信号。
+
+<div class="wave-mock">
+              cycle:  N    N+1  N+2  N+3  N+4
+pc_if          :     0x1C 0x20 <span class="mk">0x20</span> 0x24 0x28      <span class="mk">← 0x20 卡 2 拍 = stall</span>
+hazard_hit     :     0    <span class="mk">1</span>    0    0    0
+regs[10]       :     0    0    0    <span class="ok">25</span>   25            <span class="ok">← load 完成</span>
+regs[11]       :     0    0    0    0    <span class="ok">32</span>            <span class="ok">← 25+7=32</span>
+</div>
+
+<span class="label">旁白</span>
+<div class="quote">
+"<b>load-use stall</b>。
+pc_if 在 0x20 出现两拍 — 这就是 stall 的可视证据。
+hazard_hit 在第二拍拉高，因为 hazard_detect_unit 发现 EX 是 lw、ID 要立即用 x10。
+regs[10] 在 cycle N+3 拿到 25，下一拍 regs[11] 算出 32。"
+</div>
+</div>
+
+<!-- B3 -->
+<div class="scene">
+<span class="duration">~ 75s</span>
+<h3>B3. 截图 2 — forwarding 切换（75s）</h3>
+
+<span class="label">镜头</span> 全屏 <code>screenshot_2_forward.png</code>。
+
+<div class="wave-mock">
+              cycle:  M    M+1  M+2  M+3
+pc_if          :     0x04 0x08 0x0C 0x10
+idex_rs1_idx   :     x0   x1   x2   x3
+exmem_rd_idx   :     x0   <span class="ok">x1</span>   <span class="ok">x2</span>   x3              <span class="ok">← rs1 == rd → 触发 forward</span>
+fwd_a_sel      :     00   <span class="mk">10</span>   <span class="mk">10</span>   <span class="mk">10</span>              <span class="mk">← 切到 10 = EX/MEM forward</span>
+</div>
+
+<span class="label">旁白</span>
+<div class="quote">
+"<b>forwarding 切换</b>。
+fwd_a_sel 从 00 切到 10，因为 idex_rs1_idx 跟 exmem_rd_idx 相等触发了 RAW。
+forwarding_unit 让 ALU 直接拿 EX/MEM 的新值，<b>不需要等寄存器堆写回</b>。
+所以 Section A 的整条 RAW 链 0 stall。"
+</div>
+</div>
+
+<!-- B4 -->
+<div class="scene">
+<span class="duration">~ 75s</span>
+<h3>B4. 截图 3 — branch flush（75s）</h3>
+
+<span class="label">镜头</span> 全屏 <code>screenshot_3_flush.png</code>。
+
+<div class="wave-mock">
+              cycle:    P    P+1  P+2
+pc_if            :     0x30 0x34 <span class="mk">0x3C</span>             <span class="mk">← 跳到 skip</span>
+redirect_valid_ex_raw: 0    <span class="mk">1</span>    0
+flush_ifid_local :     0    <span class="mk">1</span>    0                  <span class="mk">← flush IFID</span>
+flush_idex_local :     0    <span class="mk">1</span>    0                  <span class="mk">← flush IDEX</span>
+</div>
+
+<span class="label">旁白</span>
+<div class="quote">
+"<b>branch mispredict flush</b>。
+bne 在 EX 阶段检测到预测错，redirect_valid_ex_raw 拉高，
+同时 flush_ifid_local 和 flush_idex_local 把两级流水里的 shadow 指令清掉。
+下一拍 pc_if 直接跳到 skip 标签 0x3C。
+<b>这就是为什么 Scene A 看到 dmem[0x20C] = 0</b> — shadow 指令根本没被执行。"
+</div>
+</div>
+
+<!-- B5 -->
+<div class="scene">
+<span class="duration">~ 30s</span>
+<h3>B5. 总结（30s）</h3>
+
+<span class="label">镜头</span> 切回 hazard_demo.s 顶部，或者并排显示 3 张截图缩略图。
+
+<span class="label">旁白</span>
+<div class="quote">
+"总结：hazard_demo 程序证明 hazard 处理<b>结果正确</b>；3 张波形证明 hazard 处理<b>过程也对</b>，
+cycle 级精确观察到 forwarding 切源、stall 卡 PC、flush 清流水。
+Bonus 3 流水线部分完成。"
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="checklist">📋 录制 checklist</h2>
+
+<div class="checklist">
+<h3>录之前必查</h3>
+<ul>
+  <li>☐ <code>TopDebug_hazard.bit</code> 烧好（虽然这段视频主要用仿真，但 dmem 演示可能切到上板）</li>
+  <li>☐ 3 张波形截图存桌面，文件名清晰</li>
+  <li>☐ <code>hazard_demo.s</code> + <code>hazard_demo.hex</code> 在编辑器里打开</li>
+  <li>☐ Vivado 仿真窗口准备好（顶层选 <code>tb_topdebug_hazard_wave</code>）</li>
+  <li>☐ 电脑通知静音 + 微信 QQ 关闭弹窗</li>
+  <li>☐ 把每段旁白念一遍，磕巴的地方标红</li>
+</ul>
+</div>
+
+<hr>
+
+<p style="color: var(--muted); font-size: 12.5px; margin-top: 24px; text-align: center;">
+Scene A 3:30 + Scene B 4:30 = 共 8 分钟。每段独立录，剪辑拼接。<br>
+不能用 AI 生成语音，必须真人录。
+</p>
+
+</main>
+
+</body>
+</html>
