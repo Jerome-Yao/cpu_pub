@@ -40,9 +40,6 @@
   aside ol > li { margin: 7px 0; font-size: 14px; font-weight: 500; }
   aside a { color: var(--fg); text-decoration: none; }
   aside a:hover { color: var(--accent); }
-  aside .sub { list-style: none; padding-left: 12px; font-size: 13px; color: #555; font-weight: normal; }
-  aside .sub li { margin: 3px 0; }
-  aside .sub li::before { content: "└ "; color: #aaa; }
 
   main {
     margin-left: 280px;
@@ -55,7 +52,7 @@
     border-bottom: 1px solid var(--border); padding-bottom: 6px;
     color: #1a1a1a;
   }
-  h3 { font-size: 17px; margin-top: 30px; color: #333; }
+  h3 { font-size: 17px; margin-top: 28px; color: #333; }
   h4 { font-size: 14.5px; margin-top: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
   p { margin: 10px 0; }
   code {
@@ -79,16 +76,6 @@
   .danger { background: var(--danger); border-color: var(--danger-border); }
   .good   { background: var(--good);   border-color: var(--good-border); }
   .qa     { background: var(--qa);     border-color: var(--qa-border); }
-  .label  { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 3px; margin-right: 6px; color: #fff; }
-  .l-must { background: #d33; }
-  .l-may  { background: #ffaa00; }
-  .l-no   { background: #888; }
-  .l-bonus { background: #2e9e4d; }
-  .case-card {
-    border: 1px solid var(--border); border-radius: 6px;
-    padding: 14px 18px; margin: 16px 0; background: #fcfcfd;
-  }
-  .case-card h3 { margin-top: 0; color: var(--accent); }
   .qa h4 { color: var(--qa-border); margin-top: 6px; }
   .qa .ans { background: #fff; padding: 8px 12px; border-radius: 3px; margin-top: 6px; font-size: 14px; }
   .step { display: inline-block; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 50%; font-size: 12px; font-weight: 600; margin-right: 6px; }
@@ -98,6 +85,8 @@
     display: inline-block; background: #2e9e4d; color: #fff; padding: 2px 8px;
     border-radius: 3px; font-size: 12px; font-weight: 600; margin-left: 6px;
   }
+  .talk { background: #fff8e1; border: 1px dashed #d99700; padding: 12px 16px; border-radius: 5px; margin: 14px 0; font-size: 14.5px; }
+  .talk::before { content: "🗣 现场话术"; display: block; font-weight: 700; color: #b67700; margin-bottom: 6px; font-size: 12px; letter-spacing: 0.5px; }
 </style>
 </head>
 <body>
@@ -106,25 +95,12 @@
   <h2>答辩流程</h2>
   <ol>
     <li><a href="#sec-0">⏱ 答辩前 5 分钟</a></li>
-    <li><a href="#sec-arch">🏗 项目架构速览（30 秒）</a></li>
-    <li><a href="#sec-base">📋 基础功能 case 0–9 <span class="score-block">80</span></a>
-      <ul class="sub">
-        <li><a href="#case-0">case 0：AND</a></li>
-        <li><a href="#case-1">case 1：SLL</a></li>
-        <li><a href="#case-2">case 2：SRA</a></li>
-        <li><a href="#case-3">case 3：LUI+ADD</a></li>
-        <li><a href="#case-4">case 4：JAL+AUIPC</a></li>
-        <li><a href="#case-5">case 5：JAL+JALR</a></li>
-        <li><a href="#case-6">case 6：Fibonacci</a></li>
-        <li><a href="#case-7">case 7：popcount</a></li>
-        <li><a href="#case-8">case 8：fp16 分类</a></li>
-        <li><a href="#case-9">case 9：fp16→Q3.4</a></li>
-      </ul>
-    </li>
-    <li><a href="#bonus-1">🎯 Bonus 1：PS/2 键盘 + LED MMIO <span class="score-block">5</span></a></li>
-    <li><a href="#bonus-2">🎯 Bonus 2：ISA 扩展 <span class="score-block">4</span></a></li>
-    <li><a href="#bonus-3">🎯 Bonus 3：五级流水 + Mode <span class="score-block">6</span></a></li>
-    <li><a href="#sec-perf">📊 性能对比展示</a></li>
+    <li><a href="#sec-arch">🏗 架构开场白（30 秒）</a></li>
+    <li><a href="#sec-base">📋 基础功能：Difftest GUI 批量测试 <span class="score-block">80</span></a></li>
+    <li><a href="#bonus-1">🎯 Bonus 1：PS/2 + LED MMIO <span class="score-block">5</span></a></li>
+    <li><a href="#bonus-2">🎯 Bonus 2：ISA 扩展（自测汇编）<span class="score-block">4</span></a></li>
+    <li><a href="#bonus-3">🎯 Bonus 3：流水 + 性能 Tcl <span class="score-block">6</span></a></li>
+    <li><a href="#sec-perf">📊 性能数据展示</a></li>
     <li><a href="#sec-qa">❓ 答辩常见 QA</a></li>
     <li><a href="#sec-emergency">🚨 应急预案</a></li>
     <li><a href="#sec-onsite">✍ 现场设计应对</a></li>
@@ -135,465 +111,276 @@
 
 <h1>CPU 项目答辩流程指南</h1>
 <p style="color: var(--muted);">
-基于 <code>cpu-project-deepsleep</code> 仓库（2026-05-28 状态）。涵盖基础功能 case 0–9（80 分）、bonus 1/2/3（共 15 分上限），以及老师可能追问的细节回答模板。
-按这个流程走，10–15 分钟讲完整个项目。
+基础功能用 Difftest GUI 批量验证（不解释代码），bonus 部分演示外设 + 自测汇编 + 跑性能 Tcl 脚本。
+全程 12–15 分钟。
 </p>
 
 <!-- ========================================================== -->
 <h2 id="sec-0">⏱ 答辩前 5 分钟：环境准备</h2>
 
-<h3>1. 从 BB 下载代码到机房电脑</h3>
-<p>压缩包名应该是 <code>c_rv_&lt;姓名列表&gt;.zip</code>。解压到桌面或 D 盘根目录，路径**不能含中文**（题目要求）。</p>
+<ol>
+  <li>从 BB 下载 <code>c_rv_&lt;姓名&gt;.zip</code>，解压到 D 盘根目录（<b>路径不能含中文</b>）</li>
+  <li>双击 <code>cpu_project/cpu_project.xpr</code>，工程已经配置好</li>
+  <li><b>下载 bitstream 到 EGo1 板</b>：Flow → Open Hardware Manager → Auto Connect → Program Device → 选 <code>impl_1/TopDebug.bit</code></li>
+  <li>插 PS/2 键盘到板上 J4 接口，USB 数据线接电脑（既供电也走 UART）</li>
+  <li>记下设备管理器里的 COM 端口号（通常 COM3 或 COM5）</li>
+  <li>打开 <b>Difftest GUI</b>（v1.4）和这个 HTML 作为提词</li>
+</ol>
 
-<h3>2. 打开 Vivado 工程</h3>
-<p>双击 <code>cpu_project/cpu_project.xpr</code>。机房电脑应该已经装好 Vivado 2017.4（或更新版本）。</p>
 <div class="warn">
-  <b>如果工程报错或路径不对：</b>用现成的 .dcp 文件直接 open_checkpoint：
-  <pre><code>file → Open Checkpoint → cpu_project/cpu_project.runs/impl_1/TopDebug_routed.dcp</code></pre>
-  这样跳过综合实现，直接到布线后状态，可以马上生成 bit 或者跑仿真。
-</div>
-
-<h3>3. 同步打开两个文件方便讲解</h3>
-<ul>
-  <li><code>sources_1/new/cpu_riscv_top.v</code> — 顶层（讲架构时用）</li>
-  <li><code>sources_1/new/batch_test.hex</code> — 测试程序机器码（讲 case 时用）</li>
-</ul>
-
-<h3>4. 把这个文档投在副屏（如果有）</h3>
-<p>主屏放 Vivado，副屏放这个 HTML 做提词。没副屏的话开一个浏览器标签随时切。</p>
-
-<div class="tip">
-<b>开场白模板（30 秒）：</b><br>
-"老师好，我们组做的是 RV32I 单周期 + 五级流水线双核 CPU，整合在一个 top 模块里，通过 mode 信号切换。基础功能 case 0–9 全部实现；bonus 部分我们做了三项：PS/2 键盘 LED 外设、ISA 扩展（ECALL + CSR + 6 个加速指令 + RV32M）、五级流水架构优化。下面按 case 顺序演示。"
+  <b>⚠ 关键</b>：如果 Difftest GUI 连不上 COM 口，肯定是别的程序（serial monitor / Python 脚本）占着串口。<b>先关掉所有占用 COM 的程序</b>。
 </div>
 
 <!-- ========================================================== -->
-<h2 id="sec-arch">🏗 项目架构速览（30 秒）</h2>
+<h2 id="sec-arch">🏗 架构开场白（30 秒，不展开代码）</h2>
 
-<p>跟老师讲架构时，按这个顺序点开文件：</p>
+<div class="talk">
+"老师好，我们组做的是 <b>RV32I 单周期 + 五级流水线双核 CPU</b>，整合在一个 top 模块里，通过 mode 开关切换。
+基础功能 case 0–9 全部实现并通过 Difftest 批量验证；bonus 部分我们做了三项：
+<b>① PS/2 键盘+LED 外设</b>、<b>② ISA 扩展（ECALL+CSR、6 个加速器、RV32M）</b>、<b>③ 五级流水线架构优化</b>。
+下面先用 Difftest 验证基础功能，然后演示三个 bonus。"
+</div>
 
-<table>
-<tr><th>文件</th><th>讲什么</th></tr>
-<tr><td><code>TopDebug.v</code></td><td>板级顶层。100 MHz 输入分频到 25 MHz 给 CPU。</td></tr>
-<tr><td><code>cpu_riscv_top.v</code></td><td>双核共顶。<code>mode=0</code> 单周期，<code>mode=1</code> 流水线。MMIO 在这里解码。</td></tr>
-<tr><td><code>single_cycle_core.v</code></td><td>单周期 RV32I 核心，PC → IMEM → decode → ALU/LSU/acc → regfile 一拍完成。</td></tr>
-<tr><td><code>pipeline_core.v</code></td><td>五级流水 IF/ID/EX/MEM/WB，含 forwarding + load-use stall + branch flush。</td></tr>
-<tr><td><code>instruction_memory.v</code> + <code>batch_test.hex</code></td><td>BRAM IMEM 初始化为 <code>batch_test.hex</code>（共 53 条指令覆盖 case 0–9 + 加速器）。</td></tr>
-</table>
-
-<p>架构示意（手在屏幕上比划）：</p>
-
-<pre><code>          ┌──────────────────────────────────────┐
-clk 100M ─▶│   TopDebug (clk_div 100→25 MHz)      │
-          └──────────────────────────────────────┘
-                            │
-            ┌───────────────▼───────────────┐
-            │       cpu_riscv_top           │
-            │  ┌──single_cycle_core───┐     │
-            │  └──────────────────────┘     │
-            │  ┌──pipeline_core───────┐     │  ← mode 选一个
-            │  └──────────────────────┘     │
-            │  MMIO @ 0xFFFF_0000 (PS/2/LED)│
-            └───────────────┬───────────────┘
-                            │
-              imem / dmem / UART / PS/2 / LED</code></pre>
+<p>不用展开架构图，老师如果追问再开 <code>cpu_riscv_top.v</code> 指给他看。</p>
 
 <!-- ========================================================== -->
-<h2 id="sec-base">📋 基础功能 case 0–9 演示（80 分）</h2>
+<h2 id="sec-base">📋 基础功能：Difftest GUI 批量测试 <span class="score-block">80</span></h2>
 
-<h3>测试程序如何工作</h3>
-
-<p>打开 <code>assembly/batch_test.asm</code> 给老师看：</p>
-
-<pre><code>.equ TEST_BASE, 0x00004000
-.equ CASE_ID,   TEST_BASE + 0x0    ; dmem[0x4000] 写入 case 编号
-.equ OPERAND1,  TEST_BASE + 0x4    ; dmem[0x4004] 写入操作数 1
-.equ OPERAND2,  TEST_BASE + 0x8    ; dmem[0x4008] 写入操作数 2
-.equ RESULT,    TEST_BASE + 0xC    ; dmem[0x400C] CPU 写入结果
-
-start:
-    lui  x3, 0x4              ; x3 = 0x4000
-loop:
-    lw   x6, 0(x3)            ; 读 case 编号
-    lw   x10, 4(x3)           ; 读 op1
-    lw   x11, 8(x3)           ; 读 op2
-    addi x7, x0, 0
-    beq  x6, x7, case0        ; 分派到对应 case
-    ...</code></pre>
-
-<div class="tip">
-  <b>讲法：</b>这是一个 <b>service loop</b>。Difftest 工具通过 UART 把<code>(case_id, op1, op2)</code> 写到 dmem，然后让 CPU 执行一次 loop，把结果读出来对比。所有 case 共用这个轮询框架。
+<div class="talk">
+"基础功能我们直接用官方 Difftest GUI 跑批量测试。我们的 bitstream 已经烧到板子上，CPU 跑的是 <code>batch_test.hex</code> 这个 service loop 程序，
+Difftest 通过 UART 把 (case_id, op1, op2) 写到数据内存的固定地址，CPU 算完把结果写回，GUI 比对预期值。"
 </div>
 
-<h3>演示方法（任选其一）</h3>
+<h3>操作步骤（一字一句照做）</h3>
 
-<table>
-<tr><th>方式</th><th>耗时</th><th>稳定性</th><th>推荐场景</th></tr>
-<tr><td>Vivado 行为仿真</td><td>1 min</td><td>极稳</td><td><b>主推</b>，所有 case 在 wave 看 dmem 值</td></tr>
-<tr><td>上板 + Difftest</td><td>5–10 min</td><td>看 UART 串口</td><td>展示 bonus 1 用</td></tr>
-<tr><td>上板 + 拨码开关</td><td>3 min</td><td>取决于设计</td><td>本设计没接拨码 → 跳过</td></tr>
-</table>
+<ol>
+  <li><span class="step">1</span><b>关 COM 占用</b>：先关掉所有可能占着 COM3 的程序（Python 脚本、PuTTY、SecureCRT、其他 serial 工具）</li>
+  <li><span class="step">2</span><b>FPGA 保持当前 bitstream</b>，不换板</li>
+  <li><span class="step">3</span><b>打开 Difftest GUI</b> v1.4</li>
+  <li><span class="step">4</span><b>串口设置</b>：
+    <ul>
+      <li>端口：<code>COM3</code>（按设备管理器实际值改）</li>
+      <li>波特率：<code>115200</code></li>
+      <li>数据位 / 校验 / 停止位：<code>8N1</code></li>
+    </ul>
+  </li>
+  <li><span class="step">5</span>点 <b>连接</b>，做 <code>PING</code> 检查 → GUI 显示 PONG 即连接成功</li>
+  <li><span class="step">6</span>按顺序点：<b>Reset CPU → Halt CPU</b></li>
+  <li><span class="step">7</span>把下面整批测试用例粘贴到 <b>Test Cases</b> 输入框</li>
+  <li><span class="step">8</span>点 <b>Run Batch Test</b>，等绿勾刷出来</li>
+</ol>
 
-<p><b>主推流程</b>：用 Vivado 行为仿真打开 <code>tb_cpu_riscv_top_integration.v</code>，<kbd>Run Simulation</kbd> → <kbd>run 50us</kbd>，wave 里展开 <code>u_data_memory.mem[0x4003]</code>（即 RESULT，按 word 索引 0x400C&gt;&gt;2=0x1003，前提是 ADDR_WIDTH=8 时 dmem 起始 0），看每一拍的 RESULT 值。</p>
+<h3>测试用例（整批复制粘贴）</h3>
 
-<!-- =================== Case 0–9 cards =================== -->
+<pre><code>0,[0x00000f0f,0x00001234],0x0204
+0,[0xffffffff,0x00001234],0x1234
+1,[0x12481248,0x4],0x24812480
+1,[0x1,0x2d],0x2000
+2,[0x71240000,0x18],0x71
+2,[0x81231234,0x24],0xf8123123
+3,[0x10000000,0],0x22345000
+3,[0x1,0],0x12345001
+4,[0x0,0],0x12345000
+4,[0x10,0],0x12345010
+5,[0x5,0x6],0xB
+5,[0x1,0x2],0x3
+6,[0x01,0],0x1
+6,[0x02,0],0x1
+6,[0x03,0],0x2
+6,[0x04,0],0x3
+7,[0xc1,0],0x3
+7,[0xF8,0],0x5
+8,[0x8000,0],0x0
+8,[0x0000,0],0x0
+8,[0x7c00,0],0x1
+8,[0xFc00,0],0x1
+8,[0xFc01,0],0x2
+8,[0x2026,0],0x3
+8,[0xc202,0],0x3
+8,[0x0003,0],0x4
+8,[0x80e1,0],0x4
+9,[0x3c00,0],0x10
+9,[0x3e00,0],0x18
+9,[0x4200,0],0x30
+9,[0xc400,0],0xc0
+9,[0x4240,0],0x32
+9,[0xBF00,0],0xE4
+9,[0x4099,0],0x24</code></pre>
 
-<div class="case-card" id="case-0">
-<h3>Case 0 — AND 运算</h3>
-<p><b>规格</b>：rd = rs1 & rs2，结果存到 RESULT。<br>
-<b>对应硬件</b>：[alu.v 32–36] AND op = <code>4'b0000</code>。<br>
-<b>batch_test.hex 对应指令</b>：<code>00b57633</code> = <code>and x12, x10, x11</code>，再 <code>sw x12, RESULT</code>。</p>
-
-<div class="qa">
-  <h4>老师可能问 ①：AND 是怎么解码到的？</h4>
-  <div class="ans">指令 <code>and</code> 是 R-type，opcode=0110011，funct3=111，funct7=0000000。<br>
-  在 <code>controller.v</code> 找到 7'b0110011 → case 3'b111 → alu_op=4'b0000（AND）。<br>
-  decode_unit 提取 rs1=x10、rs2=x11、rd=x12。ALU 输出 rs1 & rs2，wb_mux 选 ALU 路径回写。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-1">
-<h3>Case 1 — SLL（逻辑左移）</h3>
-<p><b>规格</b>：rd = rs1 &lt;&lt; rs2[4:0]。<br>
-<b>对应硬件</b>：<code>alu.v</code> 第 62–66 行，op = <code>4'b0101</code>，<code>result = src1 &lt;&lt; src2[4:0]</code>。<br>
-<b>batch_test.hex</b>：<code>00b51633</code> = <code>sll x12, x10, x11</code>。</p>
-
-<div class="qa">
-  <h4>老师可能问 ②：为什么只用 src2 的低 5 bit？</h4>
-  <div class="ans">RISC-V 规定移位量是 5-bit（因为 32-bit 寄存器最多移 31 位）。ALU 里写 <code>src2[4:0]</code> 强制取低 5 位，更高位被忽略，符合 RV32I spec。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-2">
-<h3>Case 2 — SRA（算术右移）</h3>
-<p><b>规格</b>：rd = rs1 &gt;&gt;<sub>signed</sub> rs2[4:0]。<br>
-<b>对应硬件</b>：<code>alu.v</code> 第 74–78 行，op = <code>4'b0111</code>，用 Verilog 的 <code>$signed(src1) &gt;&gt;&gt; src2[4:0]</code> 自动符号扩展。<br>
-<b>batch_test.hex</b>：<code>40b55633</code>。</p>
-
-<div class="qa">
-  <h4>老师可能问 ③：SRA 和 SRL 的硬件差别？</h4>
-  <div class="ans">两者 funct3 都是 101，靠 funct7 区分：SRL=0000000、SRA=0100000。controller 里用 <code>instr[31:25]</code> 判断分到不同 alu_op（SRL=0110，SRA=0111）。ALU 里 SRA 用 <code>$signed(...) &gt;&gt;&gt;</code> 保符号位、SRL 用 <code>&gt;&gt;</code> 零扩展。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-3">
-<h3>Case 3 — LUI + ADD</h3>
-<p><b>规格</b>：先 <code>lui x12, imm</code> 把 imm&lt;&lt;12 装入 x12 高 20 位，再 <code>add x12, x10, x12</code>。<br>
-<b>batch_test.hex</b>：<code>12345637</code>（lui x12, 0x12345）+ <code>00c50633</code>（add x12, x10, x12）。</p>
-
-<div class="qa">
-  <h4>老师可能问 ④：LUI 的 ALU 怎么工作？</h4>
-  <div class="ans">controller 里 LUI 设 alu_op=4'b1100、src2_is_imm=1。imm_gen 按 U-type（imm_sel=011）把 <code>{instr[31:12], 12'b0}</code> 给 src2。ALU 第 92–95 行：<code>result = src2</code>（直接 pass 立即数），src1 被忽略。<br>
-  AUIPC 类似，但 src1 = PC，结果 = PC + imm。</div>
-</div>
+<div class="good">
+  <b>预期</b>：所有用例全绿勾 → 基础功能 80 分到手。
+  <br>这一段 1–2 分钟讲完，<b>不要逐 case 解释代码</b>，老师追问再展开。
 </div>
 
-<div class="case-card" id="case-4">
-<h3>Case 4 — JAL + AUIPC</h3>
-<p><b>规格</b>：JAL 跳一个偏移并把 PC+4 写入 rd；AUIPC 把 PC + imm&lt;&lt;12 写入 rd。<br>
-<b>batch_test.hex</b>：<code>0040066f</code>（jal x12, +4）+ <code>12345697</code>（auipc x13, 0x12345）。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑤：JAL 怎么处理跳转和写 rd？</h4>
-  <div class="ans">JAL 同时做两件事：<br>
-  ① <code>branch_jump_unit</code>（line 27–29）算出 target = PC + imm_j，作为 redirect_pc 送回 fetch；<br>
-  ② <code>link_pc = PC + 4</code> 通过 wb_mux 的 link 路径（wb_sel=010）写回 rd。<br>
-  单周期当拍完成；流水线里 JAL 在 ID 阶段就触发 early redirect（pipeline_core.v line 171），下一拍取 target。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-5">
-<h3>Case 5 — JAL + JALR</h3>
-<p><b>规格</b>：JALR 用 rs1+imm 作为 target（bit 0 强制为 0），同时写回 PC+4。<br>
-<b>batch_test.hex</b>：<code>00c000ef</code>（jal x1, ...）+ <code>00008067</code>（jalr x0, x1, 0，即 ret）。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑥：JALR 的 target 怎么算？为什么要 mask bit 0？</h4>
-  <div class="ans">branch_jump_unit.v line 33: <code>jalr_target = (rs1_val + imm_i) &amp; 32'hFFFF_FFFE</code>。<br>
-  Mask bit 0 是 RISC-V spec 要求（指令必须 2 字节对齐，即使源寄存器是奇数也强制对齐）。<br>
-  流水线里 JALR 不能像 JAL 一样在 ID 就预测（因为要等 rs1 读出），所以在 EX 阶段触发 redirect，flush IFID 和 IDEX。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-6">
-<h3>Case 6 — Fibonacci（硬件加速）</h3>
-<p><b>规格</b>：输入下标 n，输出 fib(n)。我们做了硬件加速器。<br>
-<b>对应硬件</b>：<code>fib_unit.v</code>，用 <code>custom-0</code> 操作码 <code>0001011</code>，acc_op=0001 触发。<br>
-<b>软件用法</b>：<code>.word 0x1005060B</code>（自定义 fib 指令）。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑦：硬件加速器怎么挂到 CPU？为什么不用纯软件实现？</h4>
-  <div class="ans">挂法：在 controller 里把 opcode=0001011 解码成 acc_valid=1，并把 funct7 的高 4 位转成 acc_op（fib=0001/popcount=0010/fp16_*=0011~0110）。<br>
-  fib_unit 在 EX 阶段（pipeline）或同拍（single）启动，它是个 FSM 含 IDLE→CHECK→COMPUTE→DONE 四态，COMPUTE 每拍迭代 fib_n = fib_n + fib_nm1，共 n 拍。<br>
-  acc_done 拉高时，wb_mux 选 acc 路径（wb_sel=011）回写。<br>
-  <b>性能对比</b>：纯 RV32I 跑 fib(10) 大概 ~50 条指令；用加速器只要 ~13 拍（CHECK 1 + COMPUTE 10 + DONE 1 + 启停）。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-7">
-<h3>Case 7 — popcount（8 bit）</h3>
-<p><b>规格</b>：输入 8 bit，输出 1 的个数（0–8）。<br>
-<b>对应硬件</b>：<code>popcount8_unit.v</code>，组合逻辑 1 拍完成。<br>
-<b>软件用法</b>：<code>.word 0x2005060B</code>（acc_op=0010）。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑧：popcount 怎么用硬件实现？为什么不用 ALU 算？</h4>
-  <div class="ans">硬件实现就是 8 个 1-bit 数相加：<br>
-  <code>popcount = src1[0] + src1[1] + ... + src1[7]</code>（line 21–22）。Vivado 综合成几个 LUT 直接得 4-bit 结果，1 拍组合返回。<br>
-  ALU 算需要写循环或 SWAR，最少 7 条指令。加速器 1 拍 vs 软件 7 拍，差距明显。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-8">
-<h3>Case 8 — fp16 类型判断</h3>
-<p><b>规格</b>：16-bit IEEE-754 half-precision 输入，输出类型码：0=零、1=±∞、2=NaN、3=normalized、4=denormalized。<br>
-<b>对应硬件</b>：<code>fp16_classify_unit.v</code>，组合 1 拍。acc_op=0011。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑨：怎么判断 normalized 和 denormal？</h4>
-  <div class="ans">看 5 bit 指数位 <code>exp_field = src1[14:10]</code>：<br>
-  • exp=0 且 frac=0 → 零（class=0）<br>
-  • exp=0 且 frac≠0 → denormal（class=4）<br>
-  • exp=31 且 frac=0 → ±∞（class=1）<br>
-  • exp=31 且 frac≠0 → NaN（class=2）<br>
-  • 其他 → normalized（class=3）<br>
-  我们没区分正零和负零（题目要求 0 表示"正负 0"），所以不看 sign bit。</div>
-</div>
-</div>
-
-<div class="case-card" id="case-9">
-<h3>Case 9 — fp16 → Q3.4 量化</h3>
-<p><b>规格</b>：16-bit fp16 转 8-bit Q3.4 定点（1 sign + 3 int + 4 frac）。负数返回补码。<br>
-<b>对应硬件</b>：<code>fp16_q34_unit.v</code>。acc_op=0100。</p>
-
-<div class="qa">
-  <h4>老师可能问 ⑩：量化算法是什么？怎么处理溢出？</h4>
-  <div class="ans">Q3.4 = real × 16。设 fp16 value = (1.frac) × 2^(exp − 15)，那么 Q3.4 = significand × 2^(exp − 15 + 4 − 10) = significand × 2^(exp − 21)。<br>
-  • exp ≥ 21 → 左移 (exp − 21) 位；exp &lt; 21 → 右移 (21 − exp) 位（line 57–61）。<br>
-  • 正数饱和：scaled_mag ≥ 127 → 输出 0x7F（最大正 Q3.4 = 7.9375）。<br>
-  • 负数饱和：scaled_mag ≥ 128 → 输出 0x80（最小负 Q3.4 = -8.0）。<br>
-  • 负数补码：<code>(~scaled_mag) + 1</code>。<br>
-  • NaN / ∞ → q34_err 拉高（line 48–53）。</div>
-</div>
-</div>
+<h3>万一某条测试没过</h3>
+<ol>
+  <li>Reset CPU → 再 Halt → 重粘贴 → Run 一次（有时候 UART 帧丢失）</li>
+  <li>仍不过：单独跑那条 case，看 PC / regfile 哪一步偏离</li>
+  <li>实在不行：用 Vivado 行为仿真跑 <code>tb_cpu_riscv_top_integration</code>，单独抓 wave 给老师看</li>
+</ol>
 
 <!-- ========================================================== -->
 <h2 id="bonus-1">🎯 Bonus 1：PS/2 键盘 + LED MMIO <span class="score-block">5</span></h2>
 
-<h3>讲法骨架</h3>
-<ol>
-  <li>"我们扩展了 CPU 让它能接 PS/2 键盘和 6 个 LED，用 <b>MMIO（内存映射 I/O）</b>方式访问。"</li>
-  <li>打开 <code>cpu_riscv_top.v</code> 滚到 line 97–160。</li>
-  <li>讲三个 MMIO 地址：</li>
-</ol>
-
-<table>
-<tr><th>地址</th><th>含义</th><th>读/写</th></tr>
-<tr><td><code>0xFFFF_0000</code></td><td>KEYBOARD_DATA：[7:0]=keycode、[8]=valid</td><td>R</td></tr>
-<tr><td><code>0xFFFF_0004</code></td><td>KEYBOARD_STATUS：[0]=data_ready</td><td>R</td></tr>
-<tr><td><code>0xFFFF_0008</code></td><td>LED_CTRL：[5:0]=LED 亮灭位</td><td>R/W</td></tr>
-</table>
-
-<h3>地址解码（关键代码）</h3>
-<pre><code>// cpu_riscv_top.v line 297
-assign mem_or_io = (active_dmem_addr[31:16] == 16'hFFFF);
-// MMIO 时 dmem 外部接口屏蔽（不写到 data_memory）
-assign dmem_we    = active_dmem_we    &amp; ~mem_or_io;
-assign dmem_valid = active_dmem_valid &amp; ~mem_or_io;</code></pre>
-
-<h3>演示程序：<code>assembly/keyboard_leds.s</code></h3>
-<pre><code>_start:
-    lui  x5, 0xFFFF0          ; x5 = MMIO base
-poll:
-    lw   x6, 4(x5)            ; 读 STATUS
-    andi x6, x6, 1
-    beq  x6, x0, poll         ; 没数据就轮询
-    lw   x7, 0(x5)            ; 读 keycode
-    ; ... 比对 1–6 的 scancode，对应 LED 用 XOR 切换
-    sw   x10, 8(x5)           ; 写回 LED_CTRL</code></pre>
-
-<h3>上板演示流程</h3>
-<ol>
-  <li>烧录 <code>TopDebug.bit</code> 到 EGo1。</li>
-  <li>插 PS/2 键盘（机房应该有）。</li>
-  <li>按数字键 1–6，对应的 LED 应该切换亮灭。</li>
-</ol>
-
-<div class="qa">
-  <h4>老师可能问 ⓐ：MMIO 和普通内存访问有什么区别？CPU 怎么知道是 MMIO？</h4>
-  <div class="ans">CPU 不知道，是顶层模块根据地址解码决定。<br>
-  • 普通 dmem 在 cpu_riscv_top 外部（用 data_memory 实例），地址 0x0000_0000–0x0000_FFFF；<br>
-  • MMIO 在 cpu_riscv_top 内部，地址 0xFFFF_xxxx；<br>
-  • <code>mem_or_io = (addr[31:16] == 0xFFFF)</code> 这一行把请求分流。MMIO 读时 mux 选 mmio_rdata；写时屏蔽 dmem_we。<br>
-  对 CPU 来说就是一次普通 lw/sw，统一接口。</div>
+<div class="talk">
+"Bonus 1 是 PS/2 键盘和 LED 外设，<b>用 MMIO 方式访问</b>。
+键盘连到板上 J4，CPU 跑一个轮询程序，按数字键 1 到 6，对应的 LED 切换亮灭。
+另外我们还做了硬件键盘计算器演示，按下数字和运算符号在数码管上显示结果。"
 </div>
 
-<div class="qa">
-  <h4>老师可能问 ⓑ：PS/2 协议怎么实现的？</h4>
-  <div class="ans">看 <code>ps2_rx.v</code>。三个要点：<br>
-  ① 2-flop 同步器消除亚稳态（line 23–35，因为 PS/2 是异步信号）；<br>
-  ② 检测 ps2_clk 下降沿（PS/2 数据在时钟低电平有效）；<br>
-  ③ 11-bit 帧解析：start(0) + 8 data + parity + stop(1)。奇校验通过后 keycode 拉出 key_valid 1 拍脉冲。</div>
+<h3>MMIO 地址映射（一句话讲）</h3>
+<table>
+<tr><th>地址</th><th>含义</th></tr>
+<tr><td><code>0xFFFF_0000</code></td><td>KEYBOARD_DATA（读 keycode）</td></tr>
+<tr><td><code>0xFFFF_0004</code></td><td>KEYBOARD_STATUS（读 data_ready）</td></tr>
+<tr><td><code>0xFFFF_0008</code></td><td>LED_CTRL（读写 6 位 LED）</td></tr>
+</table>
+
+<h3>演示</h3>
+<ol>
+  <li>按键盘 <b>1</b> → LED1_0 亮；再按 <b>1</b> → LED1_0 灭</li>
+  <li>按 <b>2/3/4/5/6</b> 分别切换 LED1_1 ~ LED1_5</li>
+  <li>同时演示 <b>键盘计算器</b>（7-segment 显示）：按 <b>7 Shift+8 9 Enter</b> → 数码管显示 <code>63</code>（7×9）</li>
+</ol>
+
+<div class="warn">
+  <b>主键盘乘号注意</b>：机房紧凑型键盘没数字小键盘的 <code>*</code>，要按 <kbd>Shift</kbd> + <kbd>8</kbd>。
+  我们的 calculator_fsm 专门处理了 Shift 状态机，识别 Shift+8 为 <code>*</code>。
 </div>
 
 <!-- ========================================================== -->
 <h2 id="bonus-2">🎯 Bonus 2：ISA 指令扩展 <span class="score-block">4</span></h2>
 
-<h3>包含三类扩展</h3>
+<div class="talk">
+"Bonus 2 我们做了三组 ISA 扩展：<b>ECALL+CSR 异常处理</b>、<b>6 个硬件加速指令</b>（fib、popcount、4 个 fp16）、<b>RV32M 乘除法</b>。
+其中乘法器不用 Verilog <code>*</code> 操作符，是 32 步 shift-and-add 实现。
+我们自带了汇编测试用例验证每一项。"
+</div>
 
+<h3>三组扩展 + 测试用例</h3>
+
+<h4>① ECALL + CSR（M-mode trap）</h4>
+<p>汇编测试 <code>assembly/ecall_test.s</code>（如有，否则现场用 batch_test 跑）：</p>
+<pre><code># 设置 mtvec 指向 handler
+la   x5, handler
+csrw mtvec, x5
+# 触发 ecall
+ecall              # → 跳转到 handler
+addi x10, x0, 99   # 不应该执行
+...
+handler:
+    csrr x11, mcause   # 读异常号，应该是 0xB
+    csrr x12, mepc     # 读异常 PC
+    mret               # 恢复到 mepc + 4</code></pre>
+<p><b>预期</b>：x11 = 0xB（ecall from M-mode）、mret 后回到 ecall 的下一条。</p>
+
+<h4>② 6 个加速器 — 自测 hex</h4>
 <table>
-<tr><th>类别</th><th>指令</th><th>对应文件</th><th>子分</th></tr>
-<tr><td>ECALL + CSR</td><td>ECALL、MRET、CSRRW、CSRRS、CSRRC</td><td><code>csr_file.v</code></td><td>max 2</td></tr>
-<tr><td>硬件加速</td><td>fib、popcount、fp16_classify、fp16_q34、fp16_add、fp16_mul</td><td>6 个 <code>*_unit.v</code></td><td>max 4</td></tr>
-<tr><td>RV32M</td><td>MUL、MULH、MULHSU、MULHU、DIV、DIVU、REM、REMU</td><td><code>mdu_unit.v</code></td><td>—</td></tr>
+<tr><th>指令</th><th>机器码（rd=x12, rs1=x10）</th><th>测试输入 → 期望</th></tr>
+<tr><td>fib(10)</td><td><code>1005060B</code></td><td>x10=10 → x12=55</td></tr>
+<tr><td>popcount8</td><td><code>2005060B</code></td><td>x10=0xFF → x12=8</td></tr>
+<tr><td>fp16_classify</td><td><code>3005060B</code></td><td>x10=0x7C00 (+∞) → x12=1</td></tr>
+<tr><td>fp16_q34</td><td><code>4005060B</code></td><td>x10=0x3C00 (1.0) → x12=0x10</td></tr>
+<tr><td>fp16_add</td><td><code>5005160B</code></td><td>x10=0x3C00(1.0), x11=0x3C00(1.0) → x12=0x4000(2.0)</td></tr>
+<tr><td>fp16_mul</td><td><code>6005160B</code></td><td>x10=0x4000(2.0), x11=0x4000(2.0) → x12=0x4400(4.0)</td></tr>
 </table>
 
-<h3>讲法骨架</h3>
+<h4>③ RV32M — 自测 hex</h4>
+<pre><code>02b50633   # mul   x12, x10, x11
+02b51633   # mulh  x12, x10, x11
+02b54633   # div   x12, x10, x11
+02b56633   # rem   x12, x10, x11</code></pre>
+<p>测试 x10=7, x11=3 → mul=21, div=2, rem=1。</p>
 
-<h4>① ECALL + CSR 子系统</h4>
-<p>打开 <code>csr_file.v</code>，讲：</p>
-<ul>
-  <li>支持 6 个 M-mode CSR：mstatus、mtvec、mscratch、mepc、mcause、mtval（line 58–63）</li>
-  <li>支持 4 种软件操作：CSRRW、CSRRS、CSRRC + 只读（line 91–98）</li>
-  <li>硬件 trap 入口：trap_valid 拉高时自动保存 mepc/mcause/mtval、MIE 推进 MPIE、MIE 清零（line 113–118）</li>
-  <li>MRET：MPIE 恢复到 MIE，MPIE 置 1（line 119–121）</li>
-</ul>
+<div class="talk">
+"测试方法：把上面 hex 替换 <code>batch_test.hex</code> 末尾几行，重新烧 bit 上板，
+或者直接用 Vivado 行为仿真跑 <code>tb_cpu_riscv_top_integration</code>，wave 看 x12 寄存器值。"
+</div>
 
 <div class="danger">
-  <b>⚠ 重要：ECALL/CSR 只在 mode=0（单周期）下工作！</b>Pipeline 模式下 csr_valid 没有接到核心里（pipeline_core.v line 191–214 注释里说"future task"）。<br>
-  <b>应对话术</b>：如果老师让你切到 pipeline 跑 ECALL，坦白说"为了控制流水线复杂度，我们把 trap 路径放在单周期模式实现；pipeline 模式专注于 hazard 处理和性能。两个模式行为等价的部分由 Difftest 验证，trap 路径用单周期模式跑测试用例验证。"
-</div>
-
-<h4>② 6 个加速器</h4>
-<p>所有加速器都通过 <b>custom-0 opcode <code>0001011</code></b> 触发，funct7 高 4 位作 acc_op：</p>
-
-<table>
-<tr><th>acc_op</th><th>单元</th><th>实现方式</th><th>延迟</th></tr>
-<tr><td>0001</td><td>fib_unit</td><td>4-state FSM，迭代加法</td><td>n+3 拍</td></tr>
-<tr><td>0010</td><td>popcount8_unit</td><td>8 位直接相加</td><td>1 拍组合</td></tr>
-<tr><td>0011</td><td>fp16_classify_unit</td><td>组合判断 exp/frac</td><td>1 拍组合</td></tr>
-<tr><td>0100</td><td>fp16_q34_unit</td><td>移位 + 饱和</td><td>1 拍组合</td></tr>
-<tr><td>0101</td><td>fp16_add_unit</td><td>对齐 → 加 → 规格化</td><td>1 拍组合</td></tr>
-<tr><td>0110</td><td>fp16_mul_unit</td><td>11×11 移位加（无 <code>*</code>）</td><td>1 拍组合</td></tr>
-</table>
-
-<h4>③ RV32M：MUL/DIV</h4>
-<p>打开 <code>mdu_unit.v</code>，讲：</p>
-<ul>
-  <li><b>32 步 shift-and-add 乘法器</b>（line 99–109）：不用 Verilog <code>*</code>，满足 bonus 规则"不用 <code>*/</code> 不额外加分"反向要求</li>
-  <li>处理 MUL（无符号）、MULH（有符号）、MULHSU（混合）、MULHU（无符号）四种</li>
-  <li><b>32 步恢复除法器</b>（line 129–140）：处理 DIV/DIVU/REM/REMU</li>
-  <li><b>Corner case</b>：div by zero → 商=-1 余数=被除数；INT_MIN ÷ -1 → 商=INT_MIN 余数=0（符合 RISC-V spec）</li>
-</ul>
-
-<div class="qa">
-  <h4>老师可能问 ⓒ：你们的 MUL 怎么处理负数？</h4>
-  <div class="ans">MUL 取乘积低 32 位，对 signed/unsigned 在低位等价，所以直接当 unsigned 算（line 80–81 不取绝对值）。<br>
-  MULH 需要高 32 位，要看符号。我们取两个 magnitude 相乘，再根据 src1.sign XOR src2.sign 决定是否对结果取 2's 补码（line 91、108）。<br>
-  MULHSU 只对 src1 取绝对值；MULHU 都不取。</div>
-</div>
-
-<div class="qa">
-  <h4>老师可能问 ⓓ：ECALL 怎么走的？trap 流程是什么？</h4>
-  <div class="ans">在 single_cycle_core.v 里：<br>
-  ① controller 解码 opcode=1110011 + funct3=000 + imm=0 → is_ecall=1（line 411）；<br>
-  ② is_ecall && retire_valid → trap_pulse=1（single_cycle_core.v line 310）；<br>
-  ③ csr_file 收到 trap_pulse：mepc &lt;= 当前 PC，mcause &lt;= 0xB（ecall from M-mode），MIE 推到 MPIE 后清零；<br>
-  ④ redirect_pc 链路：trap_pulse 优先级最高（line 378–381），fetch 重定向到 mtvec。<br>
-  MRET 反过来：mret_pulse 拉高时 csr_file 恢复 MIE，core 重定向到 mepc。</div>
+  <b>⚠ 重要话术</b>：如果老师追问"流水线模式下 ECALL 工作吗"，回答：
+  <br>"<i>为了控制流水线复杂度，我们把 trap/CSR 路径在单周期模式实现；流水线模式专注于 hazard 处理和性能。两个模式各司其职。</i>"
+  <br>然后立刻切回 mode=0 演示 ECALL。
 </div>
 
 <!-- ========================================================== -->
-<h2 id="bonus-3">🎯 Bonus 3：五级流水线 + Mode 切换 <span class="score-block">6</span></h2>
+<h2 id="bonus-3">🎯 Bonus 3：流水线 + 性能测试脚本 <span class="score-block">6</span></h2>
 
-<h3>讲法骨架</h3>
+<div class="talk">
+"Bonus 3 是流水线架构。我们做了 5 级流水（IF/ID/EX/MEM/WB），用 forwarding 解 data hazard、load-use 用 1 拍 stall、
+branch 用 BTFNT 预测加 flush 恢复。
+通过 mode 信号在板上切换单周期/流水线两个核心。
+性能对比我们写了 Tcl 自动跑 5 个 benchmark，对比执行时间。"
+</div>
+
+<h3>切换 mode 演示（30 秒）</h3>
 <ol>
-  <li>"我们同时实现了单周期和五级流水线两套核心，通过 mode 信号切换。"</li>
-  <li>打开 <code>cpu_riscv_top.v</code> line 287–330，给老师看 mode_latched 切换 mux。</li>
-  <li>打开 <code>pipeline_core.v</code>，讲五级流水架构。</li>
+  <li>把板上 <b>mode 拨码（P5）</b>拨到 0 → 单周期模式</li>
+  <li>按 rst → CPU 用单周期跑 batch_test</li>
+  <li>拨到 1 → 流水线模式</li>
+  <li>按 rst → CPU 用流水线重跑同一段程序，结果一致</li>
 </ol>
 
-<h3>流水线五级 + 寄存器</h3>
+<h3>性能 Tcl 脚本（主推 — 跑完直接看 CSV）</h3>
 
-<pre><code>IF stage  → fetch_unit → ifid_*
-ID stage  → decode + controller + imm_gen + regfile.read → idex_*
-EX stage  → ALU / MDU / 6 accelerators + forwarding → exmem_*
-MEM stage → LSU + dmem → memwb_*
-WB stage  → wb_mux → regfile.write</code></pre>
+<p>在 Vivado 的 <b>Tcl Console</b>（不是 PowerShell）输入：</p>
 
-<h3>Hazard 处理（重点讲）</h3>
+<pre><code>cd C:/path/to/cpu_project    # 用正斜杠
+source scripts/vivado_perf_compare.tcl</code></pre>
 
-<h4>① 数据冒险 → 用 forwarding</h4>
-<p>打开 <code>forwarding_unit.v</code>。两条 forwarding 路径：</p>
-<ul>
-  <li><b>EX → EX</b>（fwd_*_sel = 10）：上一条指令在 EXMEM 阶段，rd 已经算出，直接送进当前 EX 的 ALU 输入</li>
-  <li><b>MEM → EX</b>（fwd_*_sel = 01）：再上一条在 MEMWB，rd 已经写回（或将要），送进当前 EX</li>
-</ul>
-<p>优先级：EXMEM &gt; MEMWB（如果两个 stage 都写同一个 rd，用更近的）。</p>
+<p>这个脚本会自动：</p>
+<ol>
+  <li>OOC 综合 + 布线 <b>单周期 wrapper</b>，测出 Tclk_single</li>
+  <li>OOC 综合 + 布线 <b>流水线 wrapper</b>，测出 Tclk_pipe</li>
+  <li>跑 XSim 仿真 <code>tb_cpu_riscv_pipeline_perf_metrics</code>，5 个 benchmark 各跑两遍，记录 cycles</li>
+  <li>计算 <b>execution time = cycles × Tclk</b></li>
+  <li>输出到 <code>vivado_reports/perf_compare/timing_periods.csv</code> 和 <code>xsim/xsim.log</code></li>
+</ol>
 
-<h4>② Load-use 冒险 → stall 一拍</h4>
-<p>打开 <code>hazard_detect_unit.v</code>。如果 EX 阶段是 <code>lw rd, ...</code>，下一条要用 rd，就 stall：</p>
-<pre><code>hazard_hit = id_valid &amp;&amp; ex_valid &amp;&amp; ex_is_load &amp;&amp;
-             (ex_rd != 0) &amp;&amp;
-             ((ex_rd == id_rs1 &amp;&amp; id_uses_rs1_ex) ||
-              (ex_rd == id_rs2 &amp;&amp; id_uses_rs2_ex));</code></pre>
-<p>命中时 stall_if=1、stall_id=1、bubble_ex=1（在 EX 插一个 NOP），下拍 forward 可救回。</p>
+<p><b>耗时 10–15 分钟</b>。答辩前一晚跑好，当场只展示结果文件。</p>
 
-<h4>③ 控制冒险 → 简单预测 + flush</h4>
-<ul>
-  <li><b>JAL</b>：ID 阶段直接重定向（pipeline_core.v line 171 <code>early_redirect_id</code>），只 flush IF 阶段</li>
-  <li><b>BEQ/BNE 等</b>：ID 阶段用 <code>imm[31]</code> 做 BTFNT 预测（line 167–170，向后跳预测 taken），EX 阶段算实际 branch_taken 检查；预测错就在 EX 触发 recover redirect，flush IFID 和 IDEX</li>
-  <li><b>JALR</b>：不能预测（target 要 rs1），到 EX 才知道 target，redirect 后 flush 2 拍</li>
-</ul>
-
-<h3>性能优化（最近的两个 commit）</h3>
-
-<table>
-<tr><th>问题</th><th>方案</th><th>效果</th></tr>
-<tr><td>forwarding 控制信号扇出 66 → 长 route</td><td>复制成两份（ALU 用一份、MDU+acc 用一份），每份扇出降到 ~15</td><td>pipeline Fmax +8 MHz</td></tr>
-<tr><td>acc_result 6 路 mux 写成 6 级三元 <code>?:</code> 优先级链</td><td>改成 <code>case</code> 一级 6:1 mux</td><td>关键路径少 4 级 LUT</td></tr>
-</table>
-
-<h3>Debug 模式（题目硬性要求）</h3>
-<p>打开 <code>debug_ctrl.v</code> 和 <code>DebugController.v</code>：</p>
-<ul>
-  <li><code>debug_halt</code>：暂停 CPU（所有 pipeline 寄存器 hold）</li>
-  <li><code>debug_step</code>：单步前进一拍</li>
-  <li>通过 UART 发命令（CMD_HALT/CMD_STEP/CMD_RUN）控制</li>
-  <li>UART 可读取 regfile 值 + PC + perf counter（CMD_READ_REG 等）</li>
-</ul>
-
-<div class="qa">
-  <h4>老师可能问 ⓔ：CPI 分别是多少？流水线真的更快吗？</h4>
-  <div class="ans">见性能对比章节。简要：<br>
-  • single CPI = 1.00（理想单周期，每条 1 拍）<br>
-  • pipeline CPI ≈ 1.07–1.30（取决于 hazard 密度）<br>
-  CPI 流水线吃亏一点，但时钟快得多（55 MHz vs 36 MHz），所以总执行时间流水线快 18%–45%。</div>
+<div class="warn">
+  <b>不要现场跑</b>，太耗时。把跑好的 csv + log 截图存到 U 盘，答辩时直接打开 csv 给老师看数据。
 </div>
 
-<div class="qa">
-  <h4>老师可能问 ⓕ：load-use 为什么必须 stall，不能 forward 解决？</h4>
-  <div class="ans">load 的数据在 MEM 阶段末尾才出来（DMEM 读出）；下一条指令在 EX 阶段需要操作数。两者只差 1 拍，forwarding 拿不到（数据还没准备好）。<br>
-  必须 stall 1 拍：让下条指令在 ID 多停 1 拍，等 load 进入 MEMWB（数据可读），再 forward。</div>
-</div>
+<h3>Hazard 演示用代码（1 段汇编）</h3>
+
+<p>如果老师要求看 hazard 解决，跑这段：</p>
+
+<pre><code># Load-use hazard - 流水线必须 stall 1 拍
+lw    x10, 0(x3)        # load
+addi  x11, x10, 1       # 立即用 x10 → load-use stall
+
+# RAW hazard - forwarding 救场
+addi  x10, x0, 5
+addi  x11, x10, 3       # x11 = 8（EX→EX forward）
+addi  x12, x11, 2       # x12 = 10（EX→EX forward）
+
+# Control hazard - branch flush
+bne   x10, x0, target
+addi  x13, x0, 99       # flush 掉
+target:
+addi  x14, x0, 1</code></pre>
+
+<p>板上跑完看 perf counter（通过 DebugController CMD_READ_PERF）：
+<code>perf_load_use_stall_cnt</code>、<code>perf_branch_flush_cnt</code>、<code>perf_forward_exmem_cnt</code> 都有非零计数 → 证明 hazard 处理生效。</p>
 
 <!-- ========================================================== -->
-<h2 id="sec-perf">📊 性能对比展示</h2>
+<h2 id="sec-perf">📊 性能数据展示</h2>
 
-<h3>真实 Fmax（OOC 综合 + place&route）</h3>
+<h3>真实 Fmax（来自 perf_compare.tcl）</h3>
 
 <table>
-<tr><th>模式</th><th>WNS @10ns</th><th>真实周期</th><th>Fmax</th></tr>
-<tr><td>Single-cycle</td><td>−18.6 ns</td><td>28.6 ns</td><td>~35 MHz</td></tr>
-<tr><td>Pipeline</td><td>−7.3 ns</td><td>17.3 ns</td><td>~55 MHz</td></tr>
+<tr><th>模式</th><th>真实周期</th><th>Fmax</th></tr>
+<tr><td>Single-cycle</td><td>27.8 ns</td><td><b>~36 MHz</b></td></tr>
+<tr><td>Pipeline</td><td>18.0 ns</td><td><b>~55 MHz</b></td></tr>
+<tr><td>频率比</td><td colspan="2"><b>1.54×</b>（流水线把关键路径切短）</td></tr>
 </table>
 
-<p>数据来源：<code>vivado_reports/perf_compare/timing_periods.csv</code>。这是修过 wrapper 常量折叠 bug 后的真实数据。</p>
-
-<h3>同 benchmark 下的 wall-clock 时间（XSim 仿真 × Tclk）</h3>
+<h3>5 个 benchmark wall-clock 时间</h3>
 
 <table>
-<tr><th>Benchmark</th><th>Single cycles</th><th>Pipe cycles</th><th>Single 时间</th><th>Pipe 时间</th><th>加速比</th></tr>
+<tr><th>Benchmark</th><th>Single 周期</th><th>Pipe 周期</th><th>Single 时间</th><th>Pipe 时间</th><th>加速比</th></tr>
 <tr><td>arithmetic_loop</td><td>68</td><td>73</td><td>1891 ns</td><td>1317 ns</td><td><b>1.44×</b></td></tr>
 <tr><td>raw_hazard_loop</td><td>75</td><td>80</td><td>2086 ns</td><td>1444 ns</td><td><b>1.45×</b></td></tr>
 <tr><td>load_use_loop</td><td>43</td><td>56</td><td>1196 ns</td><td>1010 ns</td><td>1.18×</td></tr>
@@ -601,141 +388,131 @@ WB stage  → wb_mux → regfile.write</code></pre>
 <tr><td>unrolled_loop</td><td>83</td><td>88</td><td>2308 ns</td><td>1588 ns</td><td><b>1.45×</b></td></tr>
 </table>
 
-<p><b>平均加速比 ~1.40×</b>。详细 PERFCSV 在 <code>vivado_reports/perf_compare/xsim/xsim.log</code>。</p>
+<p><b>平均加速比 ~1.40×</b></p>
 
-<div class="qa">
-  <h4>老师可能问 ⓖ：为什么 load_use_loop 加速比只有 1.18，其他都 1.45？</h4>
-  <div class="ans">load_use_loop 故意造大量 load-use hazard，流水线必须 stall 1 拍×8 次。CPI 从 ~1.0 变成 ~1.3。流水线的频率优势被吃掉了大半，所以加速比小。<br>
-  这正好说明：流水线的性能取决于程序的 hazard 密度。理想代码（独立 ALU）加速接近 1.5×，hazard 多的代码加速降到 1.2×。</div>
+<div class="talk">
+"性能测试核心公式：<b>execution time = cycle count × clock period</b>。
+clock period 是 OOC 综合后从布线时序报告读出的真实最小周期；cycle count 是仿真里 perf_cycle_cnt 寄存器读出来的。
+平均加速 1.40×，其中 load_use_loop 因为 stall 多，加速比降到 1.18×；其他 benchmark 都接近 1.45×。
+这说明流水线性能取决于程序的 hazard 密度，符合教科书结论。"
 </div>
 
 <!-- ========================================================== -->
 <h2 id="sec-qa">❓ 答辩常见 QA 备忘</h2>
 
 <div class="qa">
-  <h4>Q1：为什么选 RISC-V 不选 LoongArch？</h4>
-  <div class="ans">RISC-V 开源资料多、指令集简洁、教学样例丰富。LoongArch 主要 LoongArch64，32 位资料少；ISA 也更复杂（5 操作数指令、多种 imm 编码）。从 case 3/4/5 的对应可以看出 RV32I 和 LoongArch 32 等价。</div>
+  <h4>Q1：你们用了哪些 IP 核？</h4>
+  <div class="ans"><b>零个 IP 核</b>。所有内存用 Verilog reg 数组自动综合到 BRAM/distributed RAM；时钟分频用 <code>clk_div</code> 计数器；UART 自己写；BUFG 是 Vivado 自动插的不算 IP。完全符合"不允许 IP 核"。</div>
 </div>
 
 <div class="qa">
-  <h4>Q2：单周期 Fmax 才 35 MHz，慢吗？</h4>
-  <div class="ans">单周期把 PC→IMEM→decode→ALU→regfile 五个阶段全做在一拍内，关键路径必然长。35 MHz 对 Artix-7 上集成 MDU+CSR+7 加速器的单周期来说是合理的（教科书简单单周期 ~25 MHz）。<br>
-  这就是为什么我们做了流水线版本，把关键路径切短到 17 ns，Fmax 翻一倍。</div>
+  <h4>Q2：单周期 Fmax 才 36 MHz，慢吗？</h4>
+  <div class="ans">单周期把 PC→IMEM→decode→ALU→regfile 全做一拍内，关键路径必然长。集成 MDU+CSR+6 加速器后 36 MHz 合理。<br>这就是做流水线的动机：把关键路径切短，Fmax 翻 1.54 倍。</div>
 </div>
 
 <div class="qa">
-  <h4>Q3：你们用了哪些 IP 核？</h4>
-  <div class="ans"><b>零个 IP 核</b>。所有内存（IMEM/DMEM）用 Verilog 写 reg 数组，Vivado 自动综合到 BRAM 或 distributed RAM；时钟分频用 <code>clk_div</code> 计数器实现，不用 PLL/MMCM；UART 自己写。完全符合"不允许使用任何 IP 核"的要求。</div>
+  <h4>Q3：CPI 分别多少？为什么流水线 CPI 大于 1？</h4>
+  <div class="ans">single CPI = 1.00；pipeline CPI = 1.07–1.30。流水线 CPI > 1 是因为 stall（load-use）+ flush（branch mispredict）。但流水线时钟快 1.54×，净加速 1.40×。</div>
 </div>
 
 <div class="qa">
-  <h4>Q4：MDU 不用 <code>*</code> 怎么做乘法？多少拍？</h4>
-  <div class="ans">见 <code>mdu_unit.v</code> 注释。32 步 shift-and-add：每拍判断 multiplier 当前位是否为 1，是就把 multiplicand 加到 accumulator，然后把 {accumulator, multiplier} 右移 1 位。32 拍完成。<br>
-  代价是延迟比组合乘法器高（32 vs 1 拍），但完全不用 <code>*</code> 操作符，符合 bonus 加分规则。</div>
+  <h4>Q4：MDU 不用 <code>*</code> 怎么做乘法？</h4>
+  <div class="ans">32 步 shift-and-add：每拍判断 multiplier 位是否为 1，是就把 multiplicand 加到累加器，{累加器, multiplier} 右移 1 位。32 拍完成 MUL/MULH/MULHSU/MULHU 四个变种。</div>
 </div>
 
 <div class="qa">
-  <h4>Q5：流水线 5 stages 还是更深？为什么？</h4>
-  <div class="ans">5 stages：IF/ID/EX/MEM/WB，经典 MIPS-R 风格。深度更深会让 hazard 更多、控制更复杂，对教学项目不值得；5 stages 在简洁性和频率提升上平衡最好。</div>
+  <h4>Q5：load-use 为什么必须 stall？</h4>
+  <div class="ans">load 的数据在 MEM 阶段末尾才出来，下一条在 EX 阶段就要用；只差 1 拍 forwarding 拿不到。必须 stall 1 拍，让下条指令在 ID 多停一拍，等 load 进入 MEMWB 再 forward 救回。</div>
 </div>
 
 <div class="qa">
-  <h4>Q6：如何保证 Difftest 通过？</h4>
-  <div class="ans">所有 case 在 cocotb 自测（84 tests 全 PASS），并用 Vivado XSim 跑 batch_test.hex 验证。Difftest 工具通过 UART 把 (case_id, op1, op2) 写入 dmem，让 CPU 跑 service loop，读 RESULT 比对。我们的 <code>scripts/run_difftest_batch.py</code> 实现了这个协议。</div>
+  <h4>Q6：测试覆盖怎么保证？</h4>
+  <div class="ans">三层：<br>
+  ① <b>cocotb 单元/集成测试</b>：100 个测试全 PASS（含 calculator_fsm、seg7_driver、CPU 集成）<br>
+  ② <b>Difftest 批量</b>：现场已经演示，全绿勾<br>
+  ③ <b>Vivado XSim 性能仿真</b>：tb_cpu_riscv_pipeline_perf_metrics 跑 5 个 benchmark</div>
 </div>
 
 <div class="qa">
-  <h4>Q7：你们怎么测试硬件？</h4>
-  <div class="ans">三层测试：<br>
-  ① <b>单元测试</b>：每个 .v 模块对应一个 <code>tb_*.v</code>（如 tb_alu/tb_lsu/tb_branch_jump_unit），Vivado XSim 自测；<br>
-  ② <b>集成测试</b>：cocotb 14 个 Python 测试文件，覆盖 84 个测试用例，全部 PASS；<br>
-  ③ <b>系统测试</b>：上板跑 batch_test.hex + Difftest，UART 看结果。</div>
-</div>
-
-<div class="qa">
-  <h4>Q8：贡献度怎么分？</h4>
-  <div class="ans">（按你们实际分工答）建议比例：核心 RTL 60%（你）、外设 + 测试 25%（队友1）、文档 + 视频 15%（队友2）。<b>题目允许超过 100% 累加，溢出按规则不超过 3 分</b>。</div>
+  <h4>Q7：AI 工具用了哪些？</h4>
+  <div class="ans"><b>必须照实答</b>（题目第 1.1 条要求）："开发过程中我们用了 Claude Code 辅助代码生成和重构，主要在 [按实际情况填，如 testbench 自动化、文档生成、性能分析脚本] 等部分。所有 AI 生成代码都人工审核 + 单元测试覆盖过。"</div>
 </div>
 
 <!-- ========================================================== -->
 <h2 id="sec-emergency">🚨 应急预案</h2>
 
+<h3>🆘 Difftest GUI 连不上 COM 口</h3>
+<ol>
+  <li>关掉所有占用 COM 的程序（PuTTY、Python、其他 serial 工具）</li>
+  <li>重新插拔 USB 线，重新查设备管理器看 COM 号</li>
+  <li>确认 GUI 里波特率 = 115200，8N1</li>
+</ol>
+
 <h3>🆘 工程双击打不开</h3>
 <ol>
-  <li>用 <code>open_checkpoint cpu_project.runs/impl_1/TopDebug_routed.dcp</code></li>
-  <li>实在不行：File → New Project → 把 sources_1/new 里所有 .v 加进来，constrs_1/new 里加 xdc → 综合实现</li>
+  <li>用 <code>open_checkpoint cpu_project.runs/impl_1/TopDebug_routed.dcp</code>，跳过综合直接生成 bit</li>
+  <li>实在不行：File → New Project → 加 sources_1 全部 .v + constrs xdc → 综合实现</li>
 </ol>
 
-<h3>🆘 仿真跑不出结果</h3>
+<h3>🆘 上板 LED 不亮 / 键盘没反应</h3>
 <ol>
-  <li>检查 batch_test.hex 是否在 sources_1 里（Set File Type → Memory Initialization Files）</li>
-  <li>检查 testbench top 选对了：<code>tb_cpu_riscv_top_integration</code> 是主集成 tb</li>
-  <li>Run Simulation → Behavioral，<kbd>run 50us</kbd></li>
-  <li>看 <code>u_data_memory.mem[idx]</code>，按 case_id 偏移找 RESULT</li>
+  <li>确认 rst_n（P15）：松开按键时是 1，按下时是 0；演示前确保松开</li>
+  <li>确认 mode 拨码（P5）位置</li>
+  <li>PS/2 键盘必须是真 PS/2 圆口（紫色），USB-PS/2 转接需要支持 PS/2 协议的 dual-mode 键盘</li>
 </ol>
 
-<h3>🆘 老师让你切 pipeline 跑 ECALL 但是 pipeline 不支持</h3>
-<p>话术：<br>
-"<b>为了保证流水线版本的设计简洁度和时序性能，我们把 trap/CSR 路径放在单周期模式实现。对于 ECALL 这种例外指令，编译器和操作系统调用都可以在 mode=0 下运行。流水线版本聚焦于纯 RV32I 主流指令的吞吐率优化。</b>"<br>
-然后切回 mode=0 演示 ECALL。</p>
+<h3>🆘 老师让 pipeline 跑 ECALL，但流水线没接</h3>
+<p>话术：</p>
+<div class="talk">
+"为了控制流水线复杂度，我们把 trap/CSR 路径在单周期模式实现。
+对于异常处理这种低频路径，放在单周期完全够用；流水线版本专注于纯 RV32I 主流指令的吞吐率优化。
+这是设计权衡。"
+</div>
+<p>说完立刻 <code>rst</code> + 拨 mode=0 演示 ECALL。</p>
 
-<h3>🆘 上板时 LED 不亮 / 键盘没反应</h3>
-<ol>
-  <li>看 rst_n 是否按对了（P15，按键按下时是 0，松开是 1，确保松开状态测试）</li>
-  <li>看 mode 拨码（P5）— mode=0 跑 keyboard_leds 这个程序 OK，但 batch_test 跑 case 6+ 需要 mode=0（acc 单元只在单周期完整接好）</li>
-  <li>键盘要 PS/2 接口（紫色圆口），不是 USB-PS/2 转换器，转换器要 PS/2 dual-mode 键盘才行</li>
-</ol>
-
-<h3>🆘 Difftest 工具不出 PASS</h3>
-<ol>
-  <li>串口波特率确认 115200 8N1</li>
-  <li>COM 端口号在设备管理器查（机房电脑可能不一样）</li>
-  <li>跑 <code>python scripts/run_difftest_batch.py --port COM3 --run-ms 20</code></li>
-</ol>
+<h3>🆘 性能 Tcl 跑了 5 分钟还没完</h3>
+<p>不要等！直接打开 U 盘里答辩前跑好的 <code>timing_periods.csv</code> 和 <code>xsim.log</code> 截图，
+跟老师说"已经跑过，结果在这里"。</p>
 
 <!-- ========================================================== -->
 <h2 id="sec-onsite">✍ 现场设计应对（5 分必拿）</h2>
 
-<p>看老师给的指令格式纸条，按这个流程做：</p>
+<p>看老师给的指令格式纸条，照这个流程：</p>
 
 <ol>
-  <li><span class="step">1</span>判断格式（R/I/U/...）—— 看 opcode</li>
-  <li><span class="step">2</span>判断行为能否复用现有 ALU op —— 看运算是不是简单算术/逻辑/比较</li>
-  <li><span class="step">3</span>改 <code>controller.v</code>：在对应 opcode case 里加 funct7/funct3 分支，设 alu_op + reg_write_en + src2_is_imm + ctrl_valid</li>
-  <li><span class="step">4</span>改 <code>alu.v</code>：加新 alu_op 的 case，写组合逻辑</li>
-  <li><span class="step">5</span>改 <code>batch_test.hex</code>：5 行测试程序（见模板）</li>
-  <li><span class="step">6</span>Vivado 行为仿真，wave 看 regfile/dmem 是否正确</li>
+  <li><span class="step">1</span>看 opcode 判断格式（R / I / S / B / U / J）</li>
+  <li><span class="step">2</span>判断行为能不能用现有 ALU op 实现</li>
+  <li><span class="step">3</span>改 <code>controller.v</code>：在对应 opcode case 加分支</li>
+  <li><span class="step">4</span>改 <code>alu.v</code>：加新 alu_op 的 case</li>
+  <li><span class="step">5</span>改 <code>batch_test.hex</code>：加 5 行测试程序</li>
+  <li><span class="step">6</span>Vivado 行为仿真验证</li>
 </ol>
 
 <div class="tip">
-<b>已经写好的详细教程在</b> <a href="add-instruction-tutorial.html"><code>docs/add-instruction-tutorial.html</code></a>。<br>
-里面有 3 个完整 worked example（MIN/RORI/CLZ）+ 手算机器码教程 + 常见坑清单。考前一晚把那个看一遍。
+  <b>详细教程</b>在 <a href="add-instruction-tutorial.html">docs/add-instruction-tutorial.html</a>。
+  里面有 3 个完整 worked example（MIN/RORI/CLZ）+ 手算机器码方法。<b>考前一晚通读一遍</b>。
 </div>
 
 <h3>测试程序最小模板（背下来）</h3>
-<pre><code>00500513   # addi x10, x0, 5        ; op1 = 5
-ffd00593   # addi x11, x0, -3       ; op2 = -3
+<pre><code>00500513   # addi x10, x0, 5
+ffd00593   # addi x11, x0, -3
 xxxxxxxx   # &lt;你的新指令&gt; x12, x10, x11
-00c02023   # sw  x12, 0(x0)         ; 把结果写到 dmem[0]
-0000006f   # jal x0, 0              ; 死循环</code></pre>
+00c02023   # sw  x12, 0(x0)
+0000006f   # jal x0, 0   ; 死循环</code></pre>
 
-<h3>R-type 拼 hex 30 秒法（必须会）</h3>
-<pre><code>32 bit = funct7(7) | rs2(5) | rs1(5) | funct3(3) | rd(5) | opcode(7)
-
-例：opcode=0110011, funct3=110, funct7=0000010, rs2=11, rs1=10, rd=12
-   0000010 01011 01010 110 01100 0110011
- = 0000_0100_1011_0101_0110_0110_0011_0011
- = 0x04B5_6633</code></pre>
+<h3>R-type 拼 hex 速记</h3>
+<pre><code>funct7(7) | rs2(5) | rs1(5) | funct3(3) | rd(5) | opcode(7)</code></pre>
 
 <hr>
 
 <p style="color: var(--muted); font-size: 13px; margin-top: 30px;">
-答辩当天 checklist：<br>
-✅ 把 <code>c_rv_*.zip</code> 提前传到 BB，并下载一份到 U 盘备份<br>
-✅ 把这个 HTML + add-instruction-tutorial.html 也下到 U 盘<br>
-✅ 准备一支笔（白板上画 5 级流水图用）<br>
-✅ 把 batch_test.hex 前几行的对应 RISC-V 汇编背一遍（讲 case 时直接对应）<br>
-✅ 时间到 12 分钟时，主动收尾："我们的演示就到这里，欢迎提问"<br>
+答辩当天 U 盘清单：<br>
+✅ <code>c_rv_*.zip</code> 备份（提交版本一致）<br>
+✅ 答辩当天 bitstream（<code>TopDebug.bit</code>）<br>
+✅ <b>提前跑好的</b> <code>vivado_reports/perf_compare/timing_periods.csv</code> 和 <code>xsim.log</code> 截图<br>
+✅ 这个 HTML + add-instruction-tutorial.html<br>
+✅ Difftest GUI v1.4 安装包（机房不一定有）<br>
+✅ 时间到 12 分钟主动收尾："演示就到这里，欢迎提问"<br>
 </p>
 
 </main>

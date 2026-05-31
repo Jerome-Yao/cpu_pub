@@ -385,6 +385,13 @@ module TopDebugSystem #(
         .host_rdata (host_dmem_rdata)
     );
 
+    // ── PS/2 decoded signals (from cpu_riscv_top, used by calculator below) ──
+    // Must be declared BEFORE the instantiation that uses them, otherwise
+    // Verilog implicitly creates 1-bit wires at first use and the later
+    // explicit declarations cause "already implicitly declared" errors.
+    wire [7:0] ps2_keycode;
+    wire       ps2_key_valid;
+
     cpu_riscv_top u_cpu_riscv_top (
         .clk                  (clk),
         .rst_n                (cpu_rst_n),
@@ -420,9 +427,6 @@ module TopDebugSystem #(
         .perf_cycle_cnt       (perf_cycle_cnt),
         .perf_inst_cnt        (perf_inst_cnt)
     );
-    // ── PS/2 decoded signals (from cpu_riscv_top) ─────────────────
-    wire [7:0] ps2_keycode;
-    wire       ps2_key_valid;
 
     // ── Calculator (independent of CPU) ──────────────────────────
     wire [13:0] calc_result;
