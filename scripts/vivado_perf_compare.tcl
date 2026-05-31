@@ -169,6 +169,95 @@ proc run_xsim_perf {rtl_files tb_file src_dir xsim_root single_period pipe_perio
     puts "XSIM transcript: $transcript_log"
 }
 
+# ----------------------------------------------------------------------------
+# Parse PERFCSV rows printed by tb_cpu_riscv_pipeline_perf_metrics, print a
+# human-readable table to the Tcl Console, and write a clean perf_summary.csv.
+# Columns mirror the answering-screen layout:
+#   Benchmark | Single cycles | Pipe cycles | CPI ratio | Single time | Pipe time | Speedup
+# ----------------------------------------------------------------------------
+proc report_perf_summary {xsim_log_path rpt_root single_period pipe_period} {
+    if {![file exists $xsim_log_path]} {
+        puts "WARNING: $xsim_log_path not found, skipping perf summary"
+        return
+    }
+
+    set perf_rows {}
+    set fp [open $xsim_log_path r]
+    while {[gets $fp line] >= 0} {
+        # XSim may prepend timestamps; locate "PERFCSV," substring and split from there
+        set idx [string first "PERFCSV," $line]
+        if {$idx < 0} { continue }
+        set csv_line [string range $line $idx end]
+        set parts [split $csv_line ","]
+        if {[llength $parts] < 11} { continue }
+        lappend perf_rows $parts
+    }
+    close $fp
+
+    if {[llength $perf_rows] == 0} {
+        puts "WARNING: no PERFCSV rows found in $xsim_log_path"
+        return
+    }
+
+    set single_freq [expr {1000.0 / $single_period}]
+    set pipe_freq   [expr {1000.0 / $pipe_period}]
+    set freq_ratio  [expr {$single_period / $pipe_period}]
+
+    puts ""
+    puts "================================================================================"
+    puts " CPU Performance Comparison Summary"
+    puts "================================================================================"
+    puts [format " Clock period : single = %7.3f ns  (%6.2f MHz)" $single_period $single_freq]
+    puts [format "                pipe   = %7.3f ns  (%6.2f MHz)" $pipe_period $pipe_freq]
+    puts [format " Freq ratio   : pipeline / single = %.3fx" $freq_ratio]
+    puts "--------------------------------------------------------------------------------"
+    puts [format " %-26s %6s %6s %7s %11s %11s %8s" \
+              "Benchmark" "S.cyc" "P.cyc" "CPI" "S.time(ns)" "P.time(ns)" "Speedup"]
+    puts "--------------------------------------------------------------------------------"
+
+    set summary_csv [file join $rpt_root perf_summary.csv]
+    set out [open $summary_csv w]
+    puts $out "benchmark,single_cycles,pipe_cycles,cpi_ratio,single_time_ns,pipe_time_ns,speedup"
+
+    set total_speedup 0.0
+    set count 0
+    foreach row $perf_rows {
+        set bench    [lindex $row 1]
+        set s_cycles [lindex $row 2]
+        set p_cycles [lindex $row 3]
+        set s_cpi    [lindex $row 6]
+        set p_cpi    [lindex $row 7]
+        set s_time   [lindex $row 8]
+        set p_time   [lindex $row 9]
+        set speedup  [lindex $row 10]
+        if {$s_cpi == 0.0} {
+            set cpi_ratio 0.0
+        } else {
+            set cpi_ratio [expr {double($p_cpi) / double($s_cpi)}]
+        }
+        puts [format " %-26s %6d %6d %6.2fx %11.2f %11.2f %7.2fx" \
+                  $bench $s_cycles $p_cycles $cpi_ratio $s_time $p_time $speedup]
+        puts $out [format "%s,%d,%d,%.3f,%.3f,%.3f,%.3f" \
+                       $bench $s_cycles $p_cycles $cpi_ratio $s_time $p_time $speedup]
+        set total_speedup [expr {$total_speedup + $speedup}]
+        incr count
+    }
+    close $out
+
+    puts "--------------------------------------------------------------------------------"
+    if {$count > 0} {
+        set avg [expr {$total_speedup / $count}]
+        puts [format " Average speedup over %d benchmarks: %.3fx" $count $avg]
+    }
+    puts "================================================================================"
+    puts ""
+    puts "Output files:"
+    puts "  Fmax    : [file join $rpt_root timing_periods.csv]"
+    puts "  Perf    : $summary_csv"
+    puts "  XSim log: $xsim_log_path"
+    puts ""
+}
+
 puts "Repo root: $repo_root"
 puts "Part: $part_name"
 puts [format "Constraint period: %.3f ns" $constraint_period_ns]
@@ -187,6 +276,6 @@ close $fp
 
 run_xsim_perf $rtl_files $tb_file $src_dir $xsim_root $single_period $pipe_period
 
-puts "Summary CSV: $summary_file"
-puts "Performance rows are printed as PERFCSV lines in:"
-puts "  [file join $xsim_root xsim.log]"
+# Parse XSim PERFCSV output, print a summary table to the Tcl Console,
+# and emit perf_summary.csv next to timing_periods.csv.
+report_perf_summary [file join $xsim_root xsim.log] $rpt_root $single_period $pipe_period

@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>CPU 性能测试原理深度解析</title>
+<style>
+  :root {
+    --bg:        #f7f1e3;   /* 米色底 */
+    --bg-card:   #fcf8ec;   /* 卡片底（更浅米色）*/
+    --bg-code:   #fff8e7;   /* 代码块底 */
+    --fg:        #3d3220;   /* 深棕色文字 */
+    --muted:     #6b5a3f;
+    --accent:    #b8651f;   /* 暖橙 */
+    --accent2:   #5e7f3a;   /* 草绿（对比用）*/
+    --border:    #d4c5a9;
+    --side-bg:   #ede2c8;
+    --hl:        #fff3c4;   /* 强调亮黄 */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Source Han Serif", serif;
+    line-height: 1.75;
+    font-size: 15.5px;
+  }
+
+  aside {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 260px;
+    background: var(--side-bg); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 22px 18px;
+  }
+  aside h2 {
+    font-size: 13px; margin: 0 0 12px;
+    color: var(--accent); text-transform: uppercase;
+    letter-spacing: 1px; font-weight: 700;
+  }
+  aside ol { padding-left: 20px; margin: 0; }
+  aside ol > li { margin: 8px 0; font-size: 14px; }
+  aside a { color: var(--fg); text-decoration: none; }
+  aside a:hover { color: var(--accent); }
+
+  main {
+    margin-left: 260px;
+    max-width: 920px;
+    padding: 36px 48px 100px;
+  }
+  h1 {
+    font-size: 30px;
+    border-bottom: 3px double var(--accent);
+    padding-bottom: 14px; margin-top: 0;
+    color: var(--accent);
+  }
+  h2 {
+    font-size: 22px; margin-top: 48px;
+    padding: 8px 14px;
+    background: linear-gradient(90deg, var(--side-bg), transparent);
+    border-left: 5px solid var(--accent);
+    color: #4a3a22;
+  }
+  h3 {
+    font-size: 17px; margin-top: 28px;
+    color: var(--accent);
+  }
+  h4 {
+    font-size: 15px; margin-top: 20px;
+    color: var(--accent2);
+  }
+  p { margin: 12px 0; }
+  code {
+    font-family: "JetBrains Mono", Consolas, Menlo, monospace;
+    background: var(--bg-code); padding: 1px 6px;
+    border: 1px solid var(--border); border-radius: 3px;
+    font-size: 13.5px; color: #54401a;
+  }
+  pre {
+    background: var(--bg-code); padding: 14px 16px;
+    border-radius: 5px; overflow-x: auto;
+    font-size: 13px; line-height: 1.55;
+    border: 1px solid var(--border);
+    box-shadow: inset 0 0 0 1px #fdf6e2;
+  }
+  pre code { background: none; padding: 0; border: none; }
+
+  table {
+    border-collapse: collapse; width: 100%;
+    margin: 16px 0; font-size: 14.5px;
+    background: var(--bg-card);
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 12px; text-align: left; vertical-align: top;
+  }
+  th { background: var(--side-bg); font-weight: 700; color: var(--accent); }
+
+  .insight, .formula, .note {
+    padding: 14px 18px; border-radius: 5px; margin: 18px 0;
+    background: var(--bg-card); border-left: 5px solid var(--accent);
+  }
+  .insight::before { content: "💡 关键洞察"; display: block; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+  .formula { background: var(--hl); border-left-color: #c89800; font-size: 17px; text-align: center; padding: 18px; }
+  .formula::before { content: "📐 核心公式"; display: block; font-weight: 700; color: #8a6900; margin-bottom: 8px; font-size: 13px; letter-spacing: 1px; }
+  .note { border-left-color: var(--accent2); background: #f0f0d8; }
+  .note::before { content: "📝 注"; display: block; font-weight: 700; color: var(--accent2); margin-bottom: 6px; font-size: 13px; }
+
+  .mindmap, .flowchart, .timing {
+    background: var(--bg-card);
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    text-align: center;
+  }
+  .mindmap svg, .flowchart svg, .timing svg { max-width: 100%; height: auto; }
+
+  .compare-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0;
+  }
+  .compare-grid > div {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 16px;
+    border-radius: 6px;
+  }
+  .compare-grid h4 { margin-top: 0; }
+  .compare-grid.single h4 { color: #a04020; }
+  .compare-grid.pipe h4 { color: var(--accent2); }
+
+  .step-circle {
+    display: inline-block; background: var(--accent); color: #fff;
+    width: 24px; height: 24px; border-radius: 50%;
+    text-align: center; line-height: 24px;
+    font-weight: 700; font-size: 13px; margin-right: 8px;
+  }
+  hr { border: none; border-top: 2px solid var(--border); margin: 36px 0; }
+
+  /* SVG label tweaks */
+  .node-box { fill: #fff8e7; stroke: #b8651f; stroke-width: 2; }
+  .node-box-2 { fill: #e8f0d8; stroke: #5e7f3a; stroke-width: 2; }
+  .node-box-c { fill: #fff3c4; stroke: #c89800; stroke-width: 2.5; }
+  .node-text { font: 600 13px sans-serif; fill: #3d3220; text-anchor: middle; }
+  .node-text-sm { font: 500 11px sans-serif; fill: #6b5a3f; text-anchor: middle; }
+  .arrow { stroke: #6b5a3f; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+</style>
+</head>
+<body>
+
+<aside>
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#sec-q">为什么不能只看一个指标</a></li>
+    <li><a href="#sec-formula">核心公式（思维图）</a></li>
+    <li><a href="#sec-single">原子 1：单周期 CPU 代码</a></li>
+    <li><a href="#sec-pipe">原子 2：流水线 CPU 代码</a></li>
+    <li><a href="#sec-compare">两个原子的对比</a></li>
+    <li><a href="#sec-fmax">如何测 Tclk（综合）</a></li>
+    <li><a href="#sec-cycles">如何测 cycles（仿真）</a></li>
+    <li><a href="#sec-tcl">Tcl 把两者粘合（流程图）</a></li>
+    <li><a href="#sec-bench">5 个 benchmark 分别考察什么</a></li>
+    <li><a href="#sec-result">结果如何解读</a></li>
+    <li><a href="#sec-fair">为什么这样测才公平</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<h1>CPU 性能测试原理深度解析</h1>
+<p style="color: var(--muted); font-size: 14px;">
+从 <code>single_cycle_core.v</code> 和 <code>pipeline_core.v</code> 两个 Verilog 文件出发，讲清 <code>vivado_perf_compare.tcl</code> 在做什么、为什么这样做、结果为什么可信。
+</p>
+
+<!-- ============================================================ -->
+<h2 id="sec-q">1. 为什么不能只看一个指标</h2>
+
+<p>设计完两个 CPU 后，最直觉的对比方法是<b>看哪个跑得快</b>。但"快"有三种解释，单选其一都会得到错误结论：</p>
+
+<table>
+<tr><th>看哪个指标</th><th>谁赢</th><th>错在哪里</th></tr>
+<tr><td>只看时钟频率 Fmax</td><td>流水线（55 MHz 完胜 36 MHz）</td><td>忽略了流水线 stall/flush 让指令数变多</td></tr>
+<tr><td>只看 CPI（每条指令多少拍）</td><td>单周期（理想 1.0 完胜 1.3）</td><td>忽略了单周期的拍长得多</td></tr>
+<tr><td>只看仿真 cycle 数</td><td>单周期（少几拍）</td><td>同上，忽略了拍长</td></tr>
+</table>
+
+<div class="insight">
+"快"的真正含义是：<b>跑完同一段程序所花的真实时间</b>（wall-clock time）。
+这个时间是 cycle 数和单拍长度的<b>乘积</b>。
+任何只看一个因子的对比都是片面的。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-formula">2. 核心公式（思维图）</h2>
+
+<div class="formula">
+T<sub>execution</sub> = N<sub>cycles</sub> × T<sub>clk</sub>
+</div>
+
+<p>这个简单公式背后是<b>两条独立的测量路径</b>，缺一不可：</p>
+
+<div class="mindmap">
+<svg viewBox="0 0 700 380" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b5a3f"/>
+    </marker>
+  </defs>
+
+  <!-- 中心节点 -->
+  <rect class="node-box-c" x="240" y="20" width="220" height="50" rx="6"/>
+  <text class="node-text" x="350" y="42">真实执行时间</text>
+  <text class="node-text-sm" x="350" y="58">T_execution (wall-clock)</text>
+
+  <!-- × 符号 -->
+  <text x="350" y="100" font-size="22" font-weight="700" text-anchor="middle" fill="#b8651f">×</text>
+
+  <!-- 两个因子 -->
+  <rect class="node-box" x="60" y="120" width="200" height="46" rx="6"/>
+  <text class="node-text" x="160" y="140">N_cycles (周期数)</text>
+  <text class="node-text-sm" x="160" y="156">取决于 CPI 和指令数</text>
+
+  <rect class="node-box-2" x="440" y="120" width="200" height="46" rx="6"/>
+  <text class="node-text" x="540" y="140">T_clk (时钟周期)</text>
+  <text class="node-text-sm" x="540" y="156">取决于关键路径</text>
+
+  <!-- 中心到两个因子的箭头 -->
+  <path class="arrow" d="M310,70 Q200,90 165,118"/>
+  <path class="arrow" d="M390,70 Q500,90 535,118"/>
+
+  <!-- 测量路径 -->
+  <rect class="node-box" x="20" y="200" width="130" height="38" rx="6"/>
+  <text class="node-text" x="85" y="222">仿真 XSim</text>
+
+  <rect class="node-box" x="170" y="200" width="130" height="38" rx="6"/>
+  <text class="node-text" x="235" y="222">perf_cycle_cnt</text>
+
+  <rect class="node-box-2" x="400" y="200" width="130" height="38" rx="6"/>
+  <text class="node-text" x="465" y="222">OOC 综合 + P&amp;R</text>
+
+  <rect class="node-box-2" x="550" y="200" width="130" height="38" rx="6"/>
+  <text class="node-text" x="615" y="222">routed timing</text>
+
+  <path class="arrow" d="M160,166 L85,200"/>
+  <path class="arrow" d="M160,166 L235,200"/>
+  <path class="arrow" d="M540,166 L465,200"/>
+  <path class="arrow" d="M540,166 L615,200"/>
+
+  <!-- 底部 -->
+  <rect class="node-box" x="20" y="280" width="280" height="44" rx="6"/>
+  <text class="node-text" x="160" y="300">测的是 CPU 的</text>
+  <text class="node-text-sm" x="160" y="316">"行为" — 流水线 hazard 让 CPI 变高</text>
+
+  <rect class="node-box-2" x="400" y="280" width="280" height="44" rx="6"/>
+  <text class="node-text" x="540" y="300">测的是 CPU 的</text>
+  <text class="node-text-sm" x="540" y="316">"物理特性" — 关键路径决定 Fmax</text>
+
+  <path class="arrow" d="M160,238 L160,278"/>
+  <path class="arrow" d="M540,238 L540,278"/>
+
+  <!-- 决定因素 -->
+  <text x="160" y="350" font-size="11" fill="#a04020" text-anchor="middle" font-weight="600">↓ hazard 密度</text>
+  <text x="540" y="350" font-size="11" fill="#5e7f3a" text-anchor="middle" font-weight="600">↓ 流水切分粒度</text>
+</svg>
+</div>
+
+<p>左边的 <b>N_cycles</b> 反映 CPU 的<b>行为表现</b>（程序在这个 CPU 上消耗多少拍）；右边的 <b>T_clk</b> 反映 CPU 的<b>物理实现质量</b>（这个设计能跑多快的时钟）。两者来源完全不同，必须分别测、最后乘起来。</p>
+
+<!-- ============================================================ -->
+<h2 id="sec-single">3. 原子 1：单周期 CPU 代码</h2>
+
+<p>看 <code>cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/single_cycle_core.v</code>。整个核心的关键就在它<b>一拍内做完所有事</b>：</p>
+
+<pre><code>// single_cycle_core.v 简化示意
+always @(posedge clk or negedge rst_n) begin
+    // PC 寄存器，每拍 +4 或跳转
+    pc &lt;= redirect_valid ? redirect_pc : pc + 4;
+end
+
+// 全部组合逻辑，从 PC 到 regfile.D 一条长路径：
+//   pc → imem_addr → imem_rdata
+//      → decode_unit → opcode/rs1/rs2/funct
+//      → controller → alu_op
+//      → regfile.read → rs1_val, rs2_val
+//      → alu → alu_res
+//      → wb_mux → wb_data
+//      → regfile.D    ←  下一拍 posedge clk 写入</code></pre>
+
+<h3>时序后果</h3>
+
+<div class="timing">
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+  <text x="350" y="20" font-size="14" font-weight="700" text-anchor="middle" fill="#a04020">单周期：所有阶段串联成一条关键路径</text>
+
+  <!-- 一条长 box 表示组合路径 -->
+  <rect x="60" y="50" width="80" height="38" class="node-box"/>
+  <text class="node-text-sm" x="100" y="73">PC→IMEM</text>
+
+  <rect x="140" y="50" width="80" height="38" class="node-box"/>
+  <text class="node-text-sm" x="180" y="73">Decode</text>
+
+  <rect x="220" y="50" width="80" height="38" class="node-box"/>
+  <text class="node-text-sm" x="260" y="73">Regfile R</text>
+
+  <rect x="300" y="50" width="120" height="38" class="node-box"/>
+  <text class="node-text-sm" x="360" y="73">ALU / MDU / acc</text>
+
+  <rect x="420" y="50" width="100" height="38" class="node-box"/>
+  <text class="node-text-sm" x="470" y="73">wb_mux</text>
+
+  <rect x="520" y="50" width="100" height="38" class="node-box"/>
+  <text class="node-text-sm" x="570" y="73">Regfile W</text>
+
+  <!-- 路径标记 -->
+  <line x1="60" y1="110" x2="620" y2="110" stroke="#a04020" stroke-width="2"/>
+  <line x1="60" y1="105" x2="60" y2="115" stroke="#a04020" stroke-width="2"/>
+  <line x1="620" y1="105" x2="620" y2="115" stroke="#a04020" stroke-width="2"/>
+  <text x="340" y="130" font-size="13" font-weight="600" text-anchor="middle" fill="#a04020">关键路径 ≈ 27.8 ns</text>
+
+  <!-- clk 周期 -->
+  <line x1="60" y1="160" x2="620" y2="160" stroke="#3d3220" stroke-width="1.5"/>
+  <line x1="60" y1="155" x2="60" y2="165" stroke="#3d3220" stroke-width="1.5"/>
+  <line x1="620" y1="155" x2="620" y2="165" stroke="#3d3220" stroke-width="1.5"/>
+  <text x="340" y="180" font-size="13" font-weight="700" text-anchor="middle" fill="#3d3220">T_clk = 27.8 ns → Fmax = 36 MHz</text>
+</svg>
+</div>
+
+<div class="insight">
+单周期的代价：组合路径 = PC→IMEM→Decode→ALU→wb→Regfile 全部串联，一定很长，所以 Fmax 低。
+<br>但回报是：<b>每条指令只花 1 拍</b>，CPI = 1.00（理论最优）。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-pipe">4. 原子 2：流水线 CPU 代码</h2>
+
+<p>看 <code>cpu-riscv_vivado/cpu-riscv.srcs/sources_1/new/pipeline_core.v</code>。流水线的核心做了两件事：<b>插入 4 组寄存器把长路径切成 5 段</b>、<b>加 hazard 处理逻辑</b>。</p>
+
+<pre><code>// pipeline_core.v 简化示意（5 组 always block 各管一段）
+
+// IF/ID 寄存器
+always @(posedge clk) begin
+    if (!hold_ifid) begin
+        ifid_pc    &lt;= pc_if;
+        ifid_instr &lt;= imem_rdata;
+    end
+end
+
+// ID/EX 寄存器
+always @(posedge clk) begin
+    if (!hold_idex) begin
+        idex_rs1_val &lt;= rs1_val_id;
+        idex_alu_op  &lt;= alu_op_id;
+        ...
+    end
+end
+
+// EX/MEM 寄存器
+always @(posedge clk) begin
+    if (!hold_exmem) exmem_alu_res &lt;= exec_res_ex;
+end
+
+// MEM/WB 寄存器
+always @(posedge clk) begin
+    if (!hold_memwb) memwb_load_result &lt;= load_result_mem;
+end
+
+// 各段组合逻辑只走 1 段流水的活儿</code></pre>
+
+<h3>时序后果</h3>
+
+<div class="timing">
+<svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+  <text x="350" y="20" font-size="14" font-weight="700" text-anchor="middle" fill="#5e7f3a">流水线：5 个寄存器把路径切成 5 段，每段只走 1 段组合</text>
+
+  <!-- 5 段，每段一个 box + 寄存器分隔 -->
+  <rect x="55" y="50" width="100" height="40" class="node-box-2"/>
+  <text class="node-text-sm" x="105" y="74">IF (fetch)</text>
+
+  <line x1="155" y1="40" x2="155" y2="100" stroke="#5e7f3a" stroke-width="3" stroke-dasharray="4,3"/>
+  <text x="155" y="35" font-size="10" text-anchor="middle" fill="#5e7f3a">IFID</text>
+
+  <rect x="160" y="50" width="100" height="40" class="node-box-2"/>
+  <text class="node-text-sm" x="210" y="74">ID (decode)</text>
+
+  <line x1="260" y1="40" x2="260" y2="100" stroke="#5e7f3a" stroke-width="3" stroke-dasharray="4,3"/>
+  <text x="260" y="35" font-size="10" text-anchor="middle" fill="#5e7f3a">IDEX</text>
+
+  <rect x="265" y="50" width="100" height="40" class="node-box-2"/>
+  <text class="node-text-sm" x="315" y="74">EX (ALU)</text>
+
+  <line x1="365" y1="40" x2="365" y2="100" stroke="#5e7f3a" stroke-width="3" stroke-dasharray="4,3"/>
+  <text x="365" y="35" font-size="10" text-anchor="middle" fill="#5e7f3a">EXMEM</text>
+
+  <rect x="370" y="50" width="100" height="40" class="node-box-2"/>
+  <text class="node-text-sm" x="420" y="74">MEM (LSU)</text>
+
+  <line x1="470" y1="40" x2="470" y2="100" stroke="#5e7f3a" stroke-width="3" stroke-dasharray="4,3"/>
+  <text x="470" y="35" font-size="10" text-anchor="middle" fill="#5e7f3a">MEMWB</text>
+
+  <rect x="475" y="50" width="100" height="40" class="node-box-2"/>
+  <text class="node-text-sm" x="525" y="74">WB</text>
+
+  <!-- 关键路径仅在 EX 段 -->
+  <line x1="265" y1="115" x2="365" y2="115" stroke="#5e7f3a" stroke-width="2"/>
+  <line x1="265" y1="110" x2="265" y2="120" stroke="#5e7f3a" stroke-width="2"/>
+  <line x1="365" y1="110" x2="365" y2="120" stroke="#5e7f3a" stroke-width="2"/>
+  <text x="315" y="138" font-size="12" font-weight="600" text-anchor="middle" fill="#5e7f3a">关键路径 ≈ 18 ns（仅 EX 段）</text>
+
+  <!-- clk -->
+  <line x1="55" y1="170" x2="575" y2="170" stroke="#3d3220" stroke-width="1.5"/>
+  <line x1="55" y1="165" x2="55" y2="175" stroke="#3d3220" stroke-width="1.5"/>
+  <line x1="575" y1="165" x2="575" y2="175" stroke="#3d3220" stroke-width="1.5"/>
+  <text x="315" y="195" font-size="13" font-weight="700" text-anchor="middle" fill="#3d3220">T_clk = 18 ns → Fmax = 55 MHz</text>
+</svg>
+</div>
+
+<div class="insight">
+流水线的回报：T_clk 缩短一半多，Fmax 翻 1.54 倍。
+<br>代价：相邻指令有依赖时需要 <b>stall</b>（暂停一拍）或 <b>flush</b>（清空错预测的指令），让 CPI 从 1.00 涨到 1.07–1.30。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-compare">5. 两个原子的核心对比</h2>
+
+<div class="compare-grid">
+  <div class="single">
+    <h4>🔴 单周期</h4>
+    <ul>
+      <li><b>结构</b>：1 个 always 块管 PC，其他全部组合</li>
+      <li><b>关键路径</b>：PC→IMEM→ID→ALU→WB→regfile，全部串联</li>
+      <li><b>T_clk</b>：长（27.8 ns）</li>
+      <li><b>CPI</b>：1.00（每条 1 拍）</li>
+      <li><b>Fmax</b>：低（36 MHz）</li>
+      <li><b>没有</b> hazard，没有 stall，没有 flush</li>
+    </ul>
+  </div>
+  <div class="pipe">
+    <h4>🟢 流水线</h4>
+    <ul>
+      <li><b>结构</b>：5 个 always 块各管一段流水寄存器</li>
+      <li><b>关键路径</b>：单段流水内的组合（如 ALU + forwarding mux）</li>
+      <li><b>T_clk</b>：短（18 ns）</li>
+      <li><b>CPI</b>：1.07–1.30（含 hazard）</li>
+      <li><b>Fmax</b>：高（55 MHz）</li>
+      <li><b>有</b> forwarding / load-use stall / branch flush</li>
+    </ul>
+  </div>
+</div>
+
+<div class="insight">
+两个核心是<b>性能权衡的两端</b>：单周期赢 CPI 输 Fmax，流水线赢 Fmax 输 CPI。
+谁的 <b>CPI × T_clk</b> 更小，谁的执行时间就更短。这个权衡<b>不能从代码本身一眼看出</b>，必须实测。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-fmax">6. 如何测 T_clk（综合）</h2>
+
+<p>T_clk 不在 RTL 里写死，是由 <b>关键路径长度</b>决定的，而关键路径只有综合 + 布局布线（P&amp;R）之后才能知道。所以测 T_clk 必须真跑综合。</p>
+
+<h3>OOC（Out-of-Context）综合策略</h3>
+
+<p>我们不直接综合 <code>TopDebug</code>（包含 UART/PS2/LED 等大量外设），而是单独综合<b>两个 timing wrapper</b>：</p>
+
+<table>
+<tr><th>wrapper</th><th>包含什么</th><th>不包含什么</th></tr>
+<tr><td><code>cpu_riscv_single_timing_wrapper.v</code></td><td>single_cycle_core + IMEM/DMEM 模型 + anti-DCE</td><td>UART、PS/2、LED、calculator</td></tr>
+<tr><td><code>cpu_riscv_pipeline_timing_wrapper.v</code></td><td>pipeline_core + IMEM/DMEM 模型 + anti-DCE</td><td>同上</td></tr>
+</table>
+
+<p>这样得到的 T_clk 反映的<b>纯粹是 CPU 核心本身的物理性能</b>，不被外设拖累。</p>
+
+<h3>从 routed timing 报告读 T_clk</h3>
+
+<div class="formula">
+T<sub>clk_real</sub> = T<sub>constraint</sub> − WNS
+</div>
+
+<p>约束周期是我们告诉 Vivado "尽量按这个跑"的目标值；WNS（Worst Negative Slack）是它实际跑下来还差多少。如果 WNS 是正的，说明真实可跑周期 = 约束 - 余量。</p>
+
+<pre><code># 例：约束 10 ns，跑出 WNS = -17.808 ns
+T_clk_real = 10 - (-17.808) = 27.808 ns
+Fmax       = 1000 / 27.808 = 35.96 MHz</code></pre>
+
+<p>Tcl 里这一段（<code>vivado_perf_compare.tcl</code> 第 78–102 行）就是：</p>
+<pre><code>synth_design -top $top ...
+opt_design / place_design / route_design
+set wns [get_property SLACK [get_timing_paths -setup -max_paths 1]]
+set real_period [expr {$period_ns - $wns}]
+puts [format "estimated_freq_mhz=%.3f" [expr {1000.0 / $real_period}]]</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="sec-cycles">7. 如何测 N_cycles（仿真）</h2>
+
+<p>N_cycles 不需要综合，<b>RTL 仿真</b>就能精确数。两个核心里都有这一段：</p>
+
+<pre><code>// single_cycle_core.v / pipeline_core.v 各自的 perf_cycle_cnt
+always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) perf_cycle_cnt_r &lt;= 32'd0;
+    else if (fetch_en) perf_cycle_cnt_r &lt;= perf_cycle_cnt_r + 1;
+end
+assign perf_cycle_cnt = perf_cycle_cnt_r;</code></pre>
+
+<p>测试台 <code>tb_cpu_riscv_pipeline_perf_metrics.v</code> 在两种 mode 下分别加载同一段 benchmark 程序，等程序写到约定地址 <code>RESULT_ADDR=0x200</code> 时记录 perf_cycle_cnt：</p>
+
+<pre><code>// testbench 流程（简化）
+mode = 0;  // 单周期
+load_benchmark(bench_id, imem);
+run_until(dmem_write == RESULT_ADDR);
+single_cycles = perf_cycle_cnt;
+
+mode = 1;  // 流水线
+load_benchmark(bench_id, imem);
+run_until(dmem_write == RESULT_ADDR);
+pipe_cycles   = perf_cycle_cnt;</code></pre>
+
+<div class="insight">
+仿真给的 <b>cycles 是完全精确的</b> — 每个 always block 在 XSim 里都按 RTL 行为模拟，没有任何近似。
+这跟综合时序分析不同（综合分析是<b>给定 worst-case PVT 下的悲观估计</b>）。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-tcl">8. Tcl 把两者粘合（完整流程图）</h2>
+
+<p><code>vivado_perf_compare.tcl</code> 把上面两个独立测量串成一条工作流：</p>
+
+<div class="flowchart">
+<svg viewBox="0 0 720 540" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b5a3f"/>
+    </marker>
+  </defs>
+
+  <!-- 起点 -->
+  <rect x="280" y="10" width="160" height="34" rx="6" class="node-box-c"/>
+  <text class="node-text" x="360" y="32">source perf_compare.tcl</text>
+
+  <!-- 分支：两个综合并行 -->
+  <line x1="360" y1="44" x2="360" y2="68" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="280" y="72" width="160" height="34" rx="6" class="node-box-2"/>
+  <text class="node-text" x="360" y="94">read_verilog 所有 RTL</text>
+
+  <line x1="360" y1="106" x2="180" y2="130" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+  <line x1="360" y1="106" x2="540" y2="130" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <!-- 左路：single 综合 -->
+  <rect x="60" y="135" width="240" height="34" rx="6" class="node-box-2"/>
+  <text class="node-text" x="180" y="157">synth single_timing_wrapper</text>
+
+  <line x1="180" y1="169" x2="180" y2="190" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="60" y="195" width="240" height="34" rx="6" class="node-box-2"/>
+  <text class="node-text" x="180" y="217">opt + place + route</text>
+
+  <line x1="180" y1="229" x2="180" y2="250" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="60" y="255" width="240" height="40" rx="6" class="node-box-2"/>
+  <text class="node-text" x="180" y="275">读 WNS → Tclk_single</text>
+  <text class="node-text-sm" x="180" y="290">≈ 27.8 ns</text>
+
+  <!-- 右路：pipe 综合 -->
+  <rect x="420" y="135" width="240" height="34" rx="6" class="node-box-2"/>
+  <text class="node-text" x="540" y="157">synth pipeline_timing_wrapper</text>
+
+  <line x1="540" y1="169" x2="540" y2="190" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="420" y="195" width="240" height="34" rx="6" class="node-box-2"/>
+  <text class="node-text" x="540" y="217">opt + place + route</text>
+
+  <line x1="540" y1="229" x2="540" y2="250" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="420" y="255" width="240" height="40" rx="6" class="node-box-2"/>
+  <text class="node-text" x="540" y="275">读 WNS → Tclk_pipe</text>
+  <text class="node-text-sm" x="540" y="290">≈ 18.0 ns</text>
+
+  <!-- 汇合到仿真 -->
+  <line x1="180" y1="295" x2="320" y2="330" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+  <line x1="540" y1="295" x2="400" y2="330" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="200" y="335" width="320" height="46" rx="6" class="node-box"/>
+  <text class="node-text" x="360" y="357">xvlog + xelab + xsim tb_perf_metrics</text>
+  <text class="node-text-sm" x="360" y="373">-testplusarg SINGLE_CLK_NS=Tclk_s PIPE_CLK_NS=Tclk_p</text>
+
+  <line x1="360" y1="381" x2="360" y2="405" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="180" y="410" width="360" height="46" rx="6" class="node-box"/>
+  <text class="node-text" x="360" y="432">testbench 跑 5 个 benchmark</text>
+  <text class="node-text-sm" x="360" y="448">每个: time = cycles × Tclk → 打印 PERFCSV 行</text>
+
+  <line x1="360" y1="456" x2="360" y2="480" stroke="#6b5a3f" stroke-width="1.6" marker-end="url(#arrow2)"/>
+
+  <rect x="180" y="485" width="360" height="46" rx="6" class="node-box-c"/>
+  <text class="node-text" x="360" y="507">Tcl 解析 PERFCSV</text>
+  <text class="node-text-sm" x="360" y="522">→ 打印表格到 Console + 写 perf_summary.csv</text>
+</svg>
+</div>
+
+<h3>关键代码片段</h3>
+
+<pre><code># 1. 综合两个 wrapper，各拿 Tclk
+set single_period [impl_and_measure_period cpu_riscv_single_timing_wrapper ...]
+set pipe_period   [impl_and_measure_period cpu_riscv_pipeline_timing_wrapper ...]
+
+# 2. 跑 xsim 把 Tclk 传进去
+exec xsim tb_cpu_riscv_pipeline_perf_metrics \
+    -testplusarg SINGLE_CLK_NS=$single_period \
+    -testplusarg PIPE_CLK_NS=$pipe_period
+
+# 3. testbench 内部计算 time
+//   real single_time_ns = single_cycles * single_clk_ns;
+//   real pipe_time_ns   = pipe_cycles   * pipe_clk_ns;
+//   real speedup        = single_time_ns / pipe_time_ns;
+
+# 4. Tcl 读 xsim.log 解析 PERFCSV
+report_perf_summary $xsim_log_path $rpt_root ...</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="sec-bench">9. 5 个 benchmark 分别考察什么</h2>
+
+<p>同样的 <code>execution time = cycles × Tclk</code> 公式，在不同 benchmark 下加速比会差异很大。原因是 <b>cycles 数对 hazard 敏感</b>：</p>
+
+<table>
+<tr><th>Benchmark</th><th>考察重点</th><th>谁占便宜</th></tr>
+<tr><td>arithmetic_loop</td><td>普通 ALU 循环</td><td>流水（典型场景）</td></tr>
+<tr><td>raw_hazard_loop</td><td>大量 RAW 数据依赖</td><td>流水（forwarding 救场）</td></tr>
+<tr><td><b>load_use_loop</b></td><td>load 之后立刻用 → 必须 stall 1 拍</td><td><b>流水吃亏</b>，加速比降到 1.18×</td></tr>
+<tr><td>independent_alu_stream</td><td>无依赖独立指令</td><td>流水（最理想，1.45×）</td></tr>
+<tr><td>unrolled_independent_loop</td><td>展开循环</td><td>流水（1.45×）</td></tr>
+</table>
+
+<div class="note">
+注意 load_use_loop 是<b>故意设计</b>的反例。它证明：流水线性能取决于程序特征，不是无脑加速。理解这一点比记住 1.4× 这个数字重要得多。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-result">10. 结果如何解读</h2>
+
+<table>
+<tr><th>Benchmark</th><th>Single 周期</th><th>Pipe 周期</th><th>CPI 比</th><th>Single 时间</th><th>Pipe 时间</th><th>加速比</th></tr>
+<tr><td>arithmetic_loop</td><td>68</td><td>73</td><td>1.07×</td><td>1890.9 ns</td><td>1317.2 ns</td><td><b>1.44×</b></td></tr>
+<tr><td>raw_hazard_loop</td><td>75</td><td>80</td><td>1.07×</td><td>2085.6 ns</td><td>1443.5 ns</td><td><b>1.45×</b></td></tr>
+<tr><td>load_use_loop</td><td>43</td><td>56</td><td>1.30×</td><td>1195.7 ns</td><td>1010.5 ns</td><td>1.18×</td></tr>
+<tr><td>independent_alu</td><td>46</td><td>49</td><td>1.06×</td><td>1279.2 ns</td><td>884.2 ns</td><td><b>1.45×</b></td></tr>
+<tr><td>unrolled_loop</td><td>83</td><td>88</td><td>1.06×</td><td>2308.1 ns</td><td>1587.9 ns</td><td><b>1.45×</b></td></tr>
+</table>
+
+<h3>读这张表的 4 个角度</h3>
+
+<ol>
+  <li><b>Pipe 周期总是 ≥ Single 周期</b>。原因：流水线一定有 stall + flush + 启动开销</li>
+  <li><b>CPI 比 = Pipe 周期 / Single 周期</b>。它代表"流水线指令吞吐效率"。1.07 几乎无损，1.30 严重损耗</li>
+  <li><b>Pipe 时间总是 &lt; Single 时间</b>。原因：流水的 T_clk 短得多（18 ns vs 28 ns，1.54×）</li>
+  <li><b>加速比 = Single 时间 / Pipe 时间</b>。在 CPI 损耗下，最终的真实回报。理论上限是频率比 1.54×（CPI 等于 1 的情况），实际 1.18×–1.45×。</li>
+</ol>
+
+<div class="insight">
+<b>load_use_loop 加速比 1.18 的代数推导</b>：<br>
+加速比 = (Single 周期 × Tclk_s) / (Pipe 周期 × Tclk_p)
+<br>&nbsp;&nbsp;&nbsp;&nbsp;= (Single 周期 / Pipe 周期) × (Tclk_s / Tclk_p)
+<br>&nbsp;&nbsp;&nbsp;&nbsp;= (1 / CPI比) × 频率比
+<br>&nbsp;&nbsp;&nbsp;&nbsp;= (1 / 1.30) × 1.54 ≈ 1.18 ✓
+<br><br>
+当 CPI 比 = 频率比 时，<b>流水线刚好不输也不赢</b>（加速比 = 1.0）。所以流水线的设计目标是：让大多数程序的 CPI 比 远小于频率比。
+</div>
+
+<!-- ============================================================ -->
+<h2 id="sec-fair">11. 为什么这样测才公平</h2>
+
+<table>
+<tr><th>测法</th><th>问题</th><th>本方案怎么避免</th></tr>
+<tr><td>同板上跑同时钟比</td><td>两个核都被锁在 25 MHz（保守值），频率优势完全看不出</td><td>OOC 给两个核各自的 Fmax</td></tr>
+<tr><td>只看综合 Fmax</td><td>不知道实际跑得快不快</td><td>乘以仿真 cycles</td></tr>
+<tr><td>只看仿真 cycles</td><td>不知道时钟差异</td><td>乘以综合 Tclk</td></tr>
+<tr><td>只跑一个 benchmark</td><td>结果可能是 cherry-pick</td><td>5 个不同 hazard 特征的 benchmark</td></tr>
+<tr><td>在 TopDebug 顶层综合</td><td>外设拖累 CPU 核心的 Tclk</td><td>OOC 单独综合 timing wrapper</td></tr>
+</table>
+
+<div class="insight">
+这个测法的<b>本质</b>是把 CPU 的两个维度——"行为"（cycles，仿真给）和"物理"（Tclk，综合给）——<b>分开测、独立保证准确性，最后乘起来</b>。
+<br><br>
+任何一边偷懒（比如不跑 OOC、或者 cycles 用估算的）都会让结论不可信。
+</div>
+
+<hr>
+
+<p style="color: var(--muted); font-size: 13px; margin-top: 36px; text-align: center;">
+理解了这套方法，你才能在答辩时回答<b>"如果改成 30 MHz 板上跑会怎样"</b>、<b>"为什么不直接看 CPI"</b>、<b>"流水线一定比单周期快吗"</b> 这类追问。<br>
+不是"我们测出来 1.4×"，而是"<b>这样测才能拿到真实的 1.4×</b>"。
+</p>
+
+</main>
+
+</body>
+</html>
