@@ -1,14 +1,42 @@
 `timescale 1ns / 1ps
-// Immediate Generator (IMM-001)
-// Generates sign-extended immediates for RISC-V instruction formats
+// ============================================================================
+// imm_gen.v — 立即数生成器 (Immediate Generator)
+// ============================================================================
+// 【语义合同 / Semantic Contract】
+//   输入 : instr[31:0]      — 32-bit 原始指令字
+//          imm_sel[2:0]     — 立即数类型选择 (与 decode_unit 的 imm_sel 对齐)
+//   输出 : imm_out[31:0]    — 32-bit 符号扩展 (或零扩展) 立即数
+//   语义 : 根据 imm_sel，从 instr 里拼出 32-bit 立即数。
+//          不同指令格式的立即数位分布在 instr 的不同位置，
+//          imm_gen 负责把这些散落的位收集起来 + 符号扩展。
+//          纯组合逻辑，无内部状态。
+//
+// 【imm_sel 编码 — 5 种标准格式 + 3 种可扩展】
+//   imm_sel  格式     立即数布局                            用途
+//   ───────  ───────  ───────────────────────────────────  ───────────
+//   3'b000   I-type   {{20{instr[31]}}, instr[31:20]}      ADDI, LW, JALR
+//   3'b001   S-type   {{20{instr[31]}}, instr[31:25],      SW, SH, SB
+//                      instr[11:7]}
+//   3'b010   B-type   {{20{instr[31]}}, instr[7],          BEQ, BNE, BLT
+//                      instr[30:25], instr[11:8], 1'b0}
+//   3'b011   U-type   {instr[31:12], 12'b0}                LUI, AUIPC
+//   3'b100   J-type   非连续排列 (见代码), {12{bit20}}      JAL
+//   3'b101   ─        (空闲 — 可用于自定义立即数格式)      【考试扩展点】
+//   3'b110   ─        (空闲 — 可用于自定义立即数格式)      【考试扩展点】
+//   3'b111   ─        (空闲 — 可用于自定义立即数格式)      【考试扩展点】
+//
+// 【什么时候改 / When to modify】
+//   老师指令的立即数布局不在上面 5 种里 → 加新 imm_sel case。
+//   需要同步改:
+//     1. decode_unit: 新指令分支输出新的 imm_sel 值 (如 3'b101)
+//     2. imm_gen (本模块): 加 case 分支，从 instr 中正确拼出立即数
+//
+//   示例: 老师要求 12-bit 立即数在 instr[11:0], 符号扩展:
+//     3'b101: imm_out = {{20{instr[11]}}, instr[11:0]};
+// ============================================================================
+// Implements IMM-001
 // Pure combinational logic - no internal state
-// Encoding must match decode_unit imm_sel:
-//   3'b000: I-type  (addi, jalr, lw)
-//   3'b001: S-type  (sb, sh, sw)
-//   3'b010: B-type  (beq, bne, blt, bge)
-//   3'b011: U-type  (lui, auipc)
-//   3'b100: J-type  (jal)
-//   3'b101+: invalid -> 32'h00000000
+// Encoding must match decode_unit imm_sel
 
 module imm_gen(
     input  [31:0] instr,
@@ -16,27 +44,53 @@ module imm_gen(
     output reg [31:0] imm_out
 );
 
-    reg [31:0] j_imm;
+    reg [31:0] j_imm;    // J-type 立即数拼装临时变量
 
     always @(*) begin
         j_imm = 32'b0;
         case (imm_sel)
-            // I-type: sign-extend instr[31:20]
+            // ============================================================
+            // I-type: 12-bit 立即数在 instr[31:20], 符号扩展到 32 bit
+            // 用途: ADDI, SLTI, XORI, ORI, ANDI, SLLI, SRLI, SRAI, LW, JALR
+            // ============================================================
             3'b000: imm_out = {{20{instr[31]}}, instr[31:20]};
 
-            // S-type: sign-extend {instr[31:25], instr[11:7]}
+            // ============================================================
+            // S-type: 12-bit 立即数拆成两段
+            //   imm[11:5] = instr[31:25]
+            //   imm[4:0]  = instr[11:7]
+            // 拼成 32-bit: {20×sign, imm[11:5], imm[4:0]}
+            // ============================================================
             3'b001: imm_out = {{20{instr[31]}}, instr[31:25], instr[11:7]};
 
-            // B-type: sign-extend {instr[31], instr[7], instr[30:25], instr[11:8], 1'b0}
+            // ============================================================
+            // B-type: 13-bit 立即数 (bit0 恒为 0, 所以实际偏移是偶数)
+            //   imm[12]    = instr[31]
+            //   imm[10:5]  = instr[30:25]
+            //   imm[4:1]   = instr[11:8]
+            //   imm[11]    = instr[7]
+            //   拼成: {19×instr[31], instr[7], instr[30:25], instr[11:8], 1'b0}
+            //   注意: bit0 是 0 (RV32I 分支偏移按 2 字节对齐)
+            // ============================================================
             3'b010: imm_out = {{20{instr[31]}}, instr[7], instr[30:25], instr[11:8], 1'b0};
 
-            // U-type: {instr[31:12], 12'b0}  (left-shifted by 12)
+            // ============================================================
+            // U-type: 20-bit 上立即数在 instr[31:12], 低位补 12 个 0
+            // 相当于 imm << 12
+            // ============================================================
             3'b011: imm_out = {instr[31:12], 12'b0};
 
-            // J-type: sign-extend {instr[31], instr[19:12], instr[30:21], instr[20], 1'b0}
-            // imm[20]=instr[31], imm[19:12]=instr[19:12], imm[10:1]=instr[30:21], imm[11]=instr[20], imm[0]=0
+            // ============================================================
+            // J-type: 21-bit 立即数, 非连续排列 (RV32I JAL)
+            //   imm[20]    = instr[31]       — 符号位
+            //   imm[10:1]  = instr[30:21]    — 中间 10 位
+            //   imm[11]    = instr[20]       — 单独一位
+            //   imm[19:12] = instr[19:12]    — 高 8 位
+            //   imm[0]     = 1'b0             — 恒为 0 (2 字节对齐)
+            // 符号扩展: bit[20] 扩展到 bit[31:21]
+            // ============================================================
             3'b100: begin
-                // Non-contiguous positions require OR of masked explicit shifts
+                // 逐 bit / 逐段拼装, 因为 RV32I J-type 位分布是非连续的打乱顺序
                 j_imm[20]    = instr[31];           // bit[20] = instr[31]
                 j_imm[10:1]  = instr[30:21];       // bits[10:1] = instr[30:21]
                 j_imm[11]    = instr[20];           // bit[11] = instr[20]
@@ -45,7 +99,23 @@ module imm_gen(
                 imm_out = j_imm;
             end
 
-            // Invalid: default to zero
+            // ============================================================
+            // 【考试扩展点】3'b101 — 自定义立即数格式 1
+            //   示例: 12-bit 立即数在 instr[11:0], 符号扩展:
+            //     imm_out = {{20{instr[11]}}, instr[11:0]};
+            //   示例: 16-bit 立即数在 instr[31:16], 零扩展:
+            //     imm_out = {16'b0, instr[31:16]};
+            // ============================================================
+
+            // ============================================================
+            // 【考试扩展点】3'b110 — 自定义立即数格式 2
+            // ============================================================
+
+            // ============================================================
+            // 【考试扩展点】3'b111 — 自定义立即数格式 3
+            // ============================================================
+
+            // 无效 imm_sel → 默认输出 0
             default: imm_out = 32'h00000000;
         endcase
     end
