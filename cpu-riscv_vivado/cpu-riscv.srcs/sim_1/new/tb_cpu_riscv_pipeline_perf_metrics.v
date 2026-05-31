@@ -405,23 +405,31 @@ module tb_cpu_riscv_pipeline_perf_metrics;
         end
     end
 
+    // 5-bit mask: bit i = run benchmark i.  Default 0x1F = all five.
+    // Override via XSim plusarg `+BENCH_MASK=04` (hex, e.g. 04 = only id=2).
+    reg [31:0] bench_mask;
+
     initial begin
         single_clk_ns = 10.0;
         pipe_clk_ns = 10.0;
+        bench_mask = 32'h1F;
         if (!$value$plusargs("SINGLE_CLK_NS=%f", single_clk_ns))
             $display("INFO: SINGLE_CLK_NS not supplied; using 10.000 ns");
         if (!$value$plusargs("PIPE_CLK_NS=%f", pipe_clk_ns))
             $display("INFO: PIPE_CLK_NS not supplied; using 10.000 ns");
+        if (!$value$plusargs("BENCH_MASK=%h", bench_mask))
+            bench_mask = 32'h1F;
 
         $display("PERF timing inputs: SINGLE_CLK_NS=%0.3f PIPE_CLK_NS=%0.3f",
                  single_clk_ns, pipe_clk_ns);
+        $display("PERF bench_mask = 0x%02x (bit i selects benchmark i)", bench_mask[4:0]);
         $display("PERFCSV_HEADER,bench,single_cycles,pipeline_cycles,single_inst,pipeline_inst,single_cpi,pipeline_cpi,single_time_ns,pipeline_time_ns,speedup,required_freq_ratio,actual_freq_ratio,pipeline_stall,pipeline_load_use_stall,pipeline_branch_flush,pipeline_mispredict,pipeline_forward_exmem,pipeline_forward_memwb,result");
 
-        run_benchmark_pair(0, "arithmetic_loop");
-        run_benchmark_pair(1, "raw_hazard_loop");
-        run_benchmark_pair(2, "load_use_loop");
-        run_benchmark_pair(3, "independent_alu_stream");
-        run_benchmark_pair(4, "unrolled_independent_loop");
+        if (bench_mask[0]) run_benchmark_pair(0, "arithmetic_loop");
+        if (bench_mask[1]) run_benchmark_pair(1, "raw_hazard_loop");
+        if (bench_mask[2]) run_benchmark_pair(2, "load_use_loop");
+        if (bench_mask[3]) run_benchmark_pair(3, "independent_alu_stream");
+        if (bench_mask[4]) run_benchmark_pair(4, "unrolled_independent_loop");
 
         $display("");
         $display("PERF metrics complete");
