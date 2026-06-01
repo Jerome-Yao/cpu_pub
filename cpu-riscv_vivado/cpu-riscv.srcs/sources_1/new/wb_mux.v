@@ -2,7 +2,7 @@
 // ============================================================================
 // wb_mux.v — 写回多路选择器 (Writeback Multiplexer)
 // ============================================================================
-// 【语义合同 / Semantic Contract】
+//  Semantic Contract
 //   输入 : wb_sel[2:0]       — 写回源选择 (★ 在 single_cycle_core 里计算, 不在 controller 里!)
 //          alu_res[31:0]     — ALU 结果 (含 MDU 结果, 见 single_cycle_core exec_res)
 //          lsu_res[31:0]     — Load 数据
@@ -13,7 +13,7 @@
 //          wb_valid          — 写回有效
 //   语义 : 根据 wb_sel 从 5 个数据源中选一个作为写回值。
 //
-// 【wb_sel 编码】
+//  wb_sel 编码
 //   wb_sel   数据源       用途
 //   ───────  ───────────  ──────────────────────────
 //   3'b000   ALU/MDU      大部分 R/I/U-type 指令、store 地址计算
@@ -22,7 +22,7 @@
 //   3'b011   Accelerator  custom-0 加速器指令 (fib, popcount, fp16)
 //   3'b100   CSR          CSRRW/CSRRS/CSRRC → 写回 csr 旧值
 //
-// 【★ wb_sel 在哪里算? — 不在 controller 里!】
+//   wb_sel 在哪里算? — 不在 controller 里
 //   wb_sel 是在 single_cycle_core 里计算的优先级链:
 //     assign wb_sel = csr_ctrl_valid ? 3'b100 :
 //                     acc_ctrl_valid ? 3'b011 :
@@ -33,7 +33,7 @@
 //   ① 在 single_cycle_core 的 wb_sel 优先级链里加分支
 //   ② 如果数据源不在 5 种之内 → 在 wb_mux 这边加新端口和新 case
 //
-// 【什么时候改 / When to modify】
+//   When to modify
 //   基本不动。只有新指令的回写值来源是这 5 类之外的新东西时才改。
 //   绝大多数情况下只改 single_cycle_core 里的 wb_sel 计算即可。
 // ============================================================================

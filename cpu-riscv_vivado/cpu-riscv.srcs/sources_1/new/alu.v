@@ -31,8 +31,6 @@
 //   4'b1110  LINK    result = src1 (链接地址)      JAL / JALR
 //   4'b1111  ─       (空闲 — 可用于扩展)          【考试扩展点】
 //
-// 【什么时候改 / When to modify】
-//   新指令的运算不能用现有 14 种 op 表达 → 加新 case。
 //   可用的空闲编码: 4'b1010, 4'b1011, 4'b1111
 //   示例 (XADD: src1 + src2 + 1):
 //     4'b1010: begin
@@ -41,13 +39,12 @@
 //     end
 //   对应在 controller 里设 alu_op = 4'b1010。
 //
-//   ⚠ 新增 case 必须同时:
+//    新增 case 必须同时:
 //     1. 在 controller 对应指令分支设 alu_op = 新编码
 //     2. 确保 result_valid = 1'b1
 //     3. default 分支保持 result_valid = 0
 // ============================================================================
 // Implements RV32I ALU operations
-// ★ 可用扩展编码: 4'b1010, 4'b1011, 4'b1111
 
 module alu(
     input         clk,

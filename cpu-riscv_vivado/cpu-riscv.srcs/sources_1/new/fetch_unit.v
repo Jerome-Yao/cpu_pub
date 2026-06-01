@@ -2,7 +2,7 @@
 // ============================================================================
 // fetch_unit.v — 取指单元 (Instruction Fetch Unit)
 // ============================================================================
-// 【语义合同 / Semantic Contract】
+// Semantic Contract
 //   输入 : clk, rst_n
 //          fetch_en         — 取指使能 (受 debug_halt/debug_step/模式控制)
 //          redirect_valid   — 跳转/分支/trap 重定向有效
@@ -17,8 +17,6 @@
 //          - stall_if=1     → PC 保持 (等待 LSU/ACC/MDU)
 //          - rst_n=0        → PC = 0x0000_0000
 //
-// 【什么时候改 / When to modify】
-//   ★ 基本不动。新指令再怪，只要还是 32-bit 顺序取指，fetch 就不用改。
 //   仅在以下情况需要改:
 //   - 指令宽度不是 32-bit (如 16-bit 压缩指令) → 改 PC 增量
 //   - 需要支持非 4 字节对齐的取指

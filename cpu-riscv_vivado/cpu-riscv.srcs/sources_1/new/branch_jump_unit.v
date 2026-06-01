@@ -21,18 +21,7 @@
 //          - Branch: redirect_pc = pc_curr + imm_b (仅当 branch_taken=1)
 //          - Link:   link_pc = pc_curr + 4 (JAL/JALR 的返回地址)
 //
-// 【redirect 最终优先级】
 //   本模块产生 bju_redirect_valid/bju_redirect_pc。
-//   在 single_cycle_core 里有更高优先级的 redirect:
-//     redirect_valid = trap_pulse || mret_pulse || bju_redirect_valid;
-//     redirect_pc    = trap_pulse ? mtvec_q :
-//                      mret_pulse ? mepc_q  :
-//                                   bju_redirect_pc;
-//   所以 trap(ecall) > mret > branch/jump
-//
-// 【什么时候改 / When to modify】
-//   基本不动。除非老师要求支持新的跳转模式 (如条件跳转链接、间接分支等)。
-//   如果要改 PC → 可能涉及 redirect 链路的修改 (中等复杂度)。
 // ============================================================================
 // Calculates branch/jump targets and link addresses for RISC-V CPU
 //
@@ -75,7 +64,7 @@ module branch_jump_unit (
     wire [31:0] link_addr;
     assign link_addr = pc_curr + 32'd4;
 
-    // ★ Combinational redirect logic — 优先级: JAL > JALR > Branch
+    // Combinational redirect logic — 优先级: JAL > JALR > Branch
     always @(*) begin
         if (is_jal) begin
             redirect_valid = 1'b1;
@@ -92,7 +81,7 @@ module branch_jump_unit (
         end
     end
 
-    // ★ Link PC: JAL 和 JALR 都需要写回 PC+4 到 rd
+    // Link PC: JAL 和 JALR 都需要写回 PC+4 到 rd
     always @(*) begin
         if (is_jal || is_jalr) begin
             link_pc = link_addr;
