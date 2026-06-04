@@ -2,7 +2,7 @@
 // ============================================================================
 // lsu.v — Load/Store 单元 (Load-Store Unit)
 // ============================================================================
-// 【语义合同 / Semantic Contract】
+// Semantic Contract
 //   输入 : lsu_valid         — LSU 请求有效
 //          is_load           — Load 操作标志
 //          is_store          — Store 操作标志
@@ -26,15 +26,15 @@
 //
 // 【地址接口 — 关键连线】
 //   在 single_cycle_core 里的 LSU 实例化:
-//     .addr_base (rs1_val)     ← ★ 基址 = rs1
-//     .addr_offs (imm_out)     ← ★ 偏移 = 立即数
+//     .addr_base (rs1_val)     ←  基址 = rs1
+//     .addr_offs (imm_out)     ←  偏移 = 立即数
 //   地址 = rs1_val + imm_out (标准 RV32I load/store)
 //
 //   如果新指令需要不同的地址计算 (如 rs2*4 做偏移):
 //   → 在 single_cycle_core 的 LSU 连线处加 mux
 //   示例: .addr_offs = is_lwx ? (rs2_val << 2) : imm_out;
 //
-// 【什么时候改 / When to modify】
+//  When to modify
 //   - 新 load/store 宽度/符号模式 → controller 加 funct3 case
 //   - 地址计算方式不同 → 改 single_cycle_core 里的 LSU 连线, 不改 LSU 本体
 //   - LSU 本身一般是稳定的，不需要直接改
@@ -64,7 +64,7 @@ module lsu(
 );
 
     // Effective address calculation (combinational)
-    // ★ addr = base + offset
+    // addr = base + offset
     wire [31:0] req_addr_now;
     assign req_addr_now = addr_base + addr_offs;
 

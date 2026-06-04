@@ -7,20 +7,18 @@
 //   根据 op_sel 用 src1 和 src2 算出 result。
 //   是 datapath 的核心运算单元，所有寄存器 - 寄存器算术 / 寄存器 - 立即数算术都走这里。
 //
-// 【输入】
-//   op_sel — 4-bit 运算选择码（来自 controller.v 的 alu_op）
-//   src1   — 第一个操作数（来自 regfile.rd_data1，AUIPC 时来自 PC）
-//   src2   — 第二个操作数（来自 regfile.rd_data2 或 imm_gen.imm_out）
+//   可用的空闲编码: 4'b1010, 4'b1011, 4'b1111
+//   示例 (XADD: src1 + src2 + 1):
+//     4'b1010: begin
+//         result = src1 + src2 + 32'd1;
+//         result_valid = 1'b1;
+//     end
+//   对应在 controller 里设 alu_op = 4'b1010。
 //
-// 【输出】
-//   result — 32-bit 运算结果（送到 wb_mux）
-//
-// 【现场考试加新运算时这样做】
-//   1. 在下面 case 里加新 op_sel 编号（用空闲值，如 4'b1010、1011、1111）
-//   2. 写组合逻辑算 result，记得 result_valid = 1'b1
-//   3. 在 controller.v 里让对应新指令的 alu_op = 你新加的编号
-//
-// 【已有 op_sel 编号】
+//    新增 case 必须同时:
+//     1. 在 controller 对应指令分支设 alu_op = 新编码
+//     2. 确保 result_valid = 1'b1
+//     3. default 分支保持 result_valid = 0
 // ============================================================================
 // ALU - Arithmetic Logic Unit
 // Implements RV32I ALU operations
